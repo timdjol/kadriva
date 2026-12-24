@@ -13,6 +13,12 @@ class LocalVideos
     public const TYPES = ['mp4' => 'video/mp4', 'm4v' => 'video/mp4', 'webm' => 'video/webm'];
 
     /**
+     * Shared hosting may hand out .mp4 files itself, past the sign-in check. "film.mp4.private" is not taken for
+     * a video there, and plays here as film.mp4.
+     */
+    private const CLOSED_SUFFIX = '.private';
+
+    /**
      * @return list<string> file names, without subfolders
      */
     public function names(): array
@@ -21,9 +27,14 @@ class LocalVideos
         File::ensureDirectoryExists($folder);
 
         return collect(File::files($folder))
-            ->filter(fn ($file) => isset(self::TYPES[strtolower($file->getExtension())]))
+            ->filter(fn ($file) => $this->type($file->getFilename()) !== null)
             ->map(fn ($file) => $file->getFilename())
             ->sort()->values()->all();
+    }
+
+    public function type(string $name): ?string
+    {
+        return self::TYPES[strtolower(pathinfo(basename($name, self::CLOSED_SUFFIX), PATHINFO_EXTENSION))] ?? null;
     }
 
     /**

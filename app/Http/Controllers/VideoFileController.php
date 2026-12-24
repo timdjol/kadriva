@@ -29,8 +29,6 @@ class VideoFileController extends Controller
             $request->headers->set('Range', "bytes={$range[1]}-{$end}");
         }
 
-        $type = LocalVideos::TYPES[strtolower(pathinfo($path, PATHINFO_EXTENSION))];
-
-        return (new BinaryFileResponse($path, 200, ['Content-Type' => $type], public: false))->setPrivate();
+        return (new BinaryFileResponse($path, 200, ['Content-Type' => $videos->type($path)], public: false))->setPrivate();
     }
 }

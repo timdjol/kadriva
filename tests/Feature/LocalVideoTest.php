@@ -68,6 +68,18 @@ class LocalVideoTest extends TestCase
         $this->get($url, ['Range' => "bytes={$total}-"])->assertStatus(416);
     }
 
+    public function test_file_with_the_closed_suffix_plays_as_video(): void
+    {
+        File::put($this->folder.'/videos/Сад.webm.private', 'video');
+        File::put($this->folder.'/videos/notes.txt.private', 'x');
+        $url = '/media/'.$this->source('Сад.webm.private')->id;
+        $this->get($url)->assertForbidden();
+        $this->actingAs(User::factory()->create())->get($url)->assertOk()->assertHeader('Content-Type', 'video/webm');
+
+        $this->expectException(ValidationException::class);
+        $this->source('notes.txt.private');
+    }
+
     public function test_file_is_closed_to_guests_drafts_and_the_public_site(): void
     {
         $source = $this->source();
