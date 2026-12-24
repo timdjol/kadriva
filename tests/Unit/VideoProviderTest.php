@@ -49,4 +49,26 @@ class VideoProviderTest extends TestCase
             'url' => 'https://example.com/video.mp4',
         ]);
     }
+
+    public function test_series_trailer_is_offered_for_every_episode_but_other_sources_are_not(): void
+    {
+        $title = Title::create(['type' => 'series', 'slug' => 'serial', 'name' => 'Сериал', 'is_published' => true]);
+        $season = $title->seasons()->create(['number' => 1]);
+        $first = $season->episodes()->create(['number' => 1, 'name' => 'Первая']);
+        $second = $season->episodes()->create(['number' => 2, 'name' => 'Вторая']);
+        $provider = Provider::create(['name' => 'Demo', 'slug' => 'demo']);
+        $common = ['title_id' => $title->id, 'provider_id' => $provider->id];
+        VideoSource::create($common + ['mode' => VideoMode::Trailer, 'url' => 'https://example.com/series-trailer', 'priority' => 1]);
+        VideoSource::create($common + ['mode' => VideoMode::Trailer, 'url' => 'https://example.com/episode-trailer', 'episode_id' => $second->id]);
+        VideoSource::create($common + ['mode' => VideoMode::External, 'url' => 'https://example.com/series']);
+        VideoSource::create($common + ['mode' => VideoMode::External, 'url' => 'https://example.com/first', 'episode_id' => $first->id]);
+
+        $urls = fn (int $episodeId) => array_map(
+            fn ($option) => basename($option->url),
+            app(VideoProviderInterface::class)->getAvailability($title, 'KG', $episodeId),
+        );
+
+        $this->assertSame(['first', 'series-trailer'], $urls($first->id));
+        $this->assertSame(['episode-trailer', 'series-trailer'], $urls($second->id));
+    }
 }

@@ -19,7 +19,9 @@ trait ReadsVideoSources
         return VideoSource::query()
             ->with('provider')
             ->where('title_id', $content->id)
-            ->where('episode_id', $episodeId)
+            // A trailer belongs to the whole series, so it is offered for every episode; other sources are episode-specific.
+            ->where(fn ($query) => $query->where('episode_id', $episodeId)
+                ->orWhere(fn ($trailer) => $trailer->whereNull('episode_id')->where('mode', VideoMode::Trailer)))
             ->where('is_active', true)
             ->whereIn('mode', $modes)
             ->whereHas('provider', fn ($query) => $query->where('is_active', true))
@@ -28,7 +30,7 @@ trait ReadsVideoSources
                 || in_array(strtoupper($country), $source->countries, true))
             ->filter(fn (VideoSource $source) => ! in_array($source->mode, [VideoMode::Direct, VideoMode::Embed], true)
                 || filled($source->legal_basis))
-            ->sortBy(fn (VideoSource $source) => sprintf('%02d-%05d', $source->mode->rank(), $source->priority))
+            ->sortBy(fn (VideoSource $source) => sprintf('%02d-%d-%05d', $source->mode->rank(), $source->episode_id === $episodeId ? 0 : 1, $source->priority))
             ->values();
     }
 
