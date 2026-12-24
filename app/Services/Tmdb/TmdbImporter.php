@@ -159,7 +159,7 @@ final class TmdbImporter
             // Defaults for a new trailer only: an editor may have disabled or restricted an existing one.
             ['priority' => 90, 'is_active' => true],
         );
-        $source->fill(['url' => 'https://www.youtube.com/watch?v='.$trailer['key'], 'last_checked_at' => now()])->save();
+        $source->fill(['url' => 'https://www.youtube.com/watch?v='.$trailer['key']])->save();
     }
 
     /**

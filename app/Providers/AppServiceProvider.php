@@ -44,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
         RateLimiter::for('search', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
         RateLimiter::for('tmdb', fn () => Limit::perMinute(60));
+        RateLimiter::for('source-check', fn () => Limit::perMinute(60));
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));
 
         foreach (['created', 'updated', 'deleted'] as $action) {
@@ -62,7 +63,7 @@ class AppServiceProvider extends ServiceProvider
 
                 // Hidden attributes (password hashes, tokens) must never reach the log, only the fact of a change.
                 $hidden = array_flip($model->getHidden());
-                $old = array_diff_key($model->getOriginal(), $hidden);
+                $old = array_diff_key($model->getRawOriginal(), $hidden);
                 $new = array_diff_key($model->getAttributes(), $hidden)
                     + array_fill_keys(array_intersect($changed, $model->getHidden()), '[изменено]');
 

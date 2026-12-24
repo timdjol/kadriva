@@ -22,7 +22,11 @@ namespace App\Filament\Resources {
 
         protected static ?string $model = TmdbImport::class;
 
+        protected static ?int $navigationSort = 8;
+
         protected static ?string $navigationLabel = 'Импорт TMDB';
+
+        protected static bool $hasTitleCaseModelLabel = false;
 
         protected static ?string $modelLabel = 'импорт';
 

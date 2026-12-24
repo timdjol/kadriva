@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Video\SourceStatus;
 use App\Domain\Video\VideoMode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +13,7 @@ class VideoSource extends Model
     protected $fillable = [
         'title_id', 'episode_id', 'provider_id', 'mode', 'url', 'legal_basis',
         'countries', 'audio_languages', 'subtitle_languages', 'last_checked_at',
-        'priority', 'is_active',
+        'priority', 'is_active', 'legal_confirmed_by', 'legal_confirmed_at',
     ];
 
     protected function casts(): array
@@ -24,6 +25,8 @@ class VideoSource extends Model
             'subtitle_languages' => 'array',
             'last_checked_at' => 'datetime',
             'is_active' => 'boolean',
+            'check_status' => SourceStatus::class,
+            'legal_confirmed_at' => 'datetime',
         ];
     }
 
@@ -36,7 +39,12 @@ class VideoSource extends Model
             }
 
             $mode = $source->mode instanceof VideoMode ? $source->mode : VideoMode::from($source->mode);
-            if (in_array($mode, [VideoMode::Direct, VideoMode::Embed], true)
+            $actor = auth()->user();
+            if ($mode->requiresPermission() && $actor && $actor->role !== 'admin') {
+                throw ValidationException::withMessages(['mode' => 'DIRECT и EMBED может сохранять только администратор.']);
+            }
+
+            if ($mode->requiresPermission()
                 && blank($source->legal_basis)) {
                 throw ValidationException::withMessages(['legal_basis' => 'Для DIRECT и EMBED требуется правовое основание.']);
             }
@@ -44,6 +52,10 @@ class VideoSource extends Model
             if ($mode === VideoMode::Embed
                 && ! in_array(parse_url($source->url, PHP_URL_HOST), config('video.embed_hosts'), true)) {
                 throw ValidationException::withMessages(['url' => 'Домен EMBED отсутствует в VIDEO_EMBED_HOSTS.']);
+            }
+
+            if ($source->exists && $source->isDirty('url')) {
+                $source->forceFill(['check_status' => null, 'check_message' => null, 'last_checked_at' => null]);
             }
         });
     }
@@ -56,6 +68,11 @@ class VideoSource extends Model
     public function episode(): BelongsTo
     {
         return $this->belongsTo(Episode::class);
+    }
+
+    public function legalConfirmer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'legal_confirmed_by');
     }
 
     public function provider(): BelongsTo

@@ -17,19 +17,27 @@ namespace App\Filament\Resources {
     {
         protected static ?string $model = Genre::class;
 
+        protected static bool $hasTitleCaseModelLabel = false;
+
+        protected static ?string $modelLabel = 'жанр';
+
+        protected static ?string $pluralModelLabel = 'Жанры';
+
+        protected static ?int $navigationSort = 3;
+
         public static function form(Schema $schema): Schema
         {
             return $schema->components([
-                TextInput::make('name')->required(),
-                TextInput::make('slug')->required()->unique(ignoreRecord: true),
+                TextInput::make('name')->label('Название')->required(),
+                TextInput::make('slug')->label('Адрес (slug)')->required()->unique(ignoreRecord: true),
             ]);
         }
 
         public static function table(Table $table): Table
         {
             return $table->columns([
-                TextColumn::make('name')->searchable()->sortable(),
-                TextColumn::make('slug'),
+                TextColumn::make('name')->label('Название')->searchable()->sortable(),
+                TextColumn::make('slug')->label('Адрес (slug)'),
             ])->recordActions([EditAction::make()])
                 ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
         }

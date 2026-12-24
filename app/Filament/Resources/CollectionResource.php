@@ -21,23 +21,33 @@ namespace App\Filament\Resources {
     {
         protected static ?string $model = Collection::class;
 
+        protected static bool $hasTitleCaseModelLabel = false;
+
+        protected static ?string $modelLabel = 'подборка';
+
+        protected static ?string $pluralModelLabel = 'Подборки';
+
+        protected static ?int $navigationSort = 2;
+
         public static function form(Schema $schema): Schema
         {
             return $schema->components([
-                TextInput::make('name')->required(),
-                TextInput::make('slug')->required()->unique(ignoreRecord: true),
-                Textarea::make('description'),
-                Select::make('titles')->relationship('titles', 'name')->multiple()->searchable()->preload(),
-                Toggle::make('is_published'),
+                TextInput::make('name')->label('Название')->required(),
+                TextInput::make('slug')->label('Адрес (slug)')->required()->unique(ignoreRecord: true),
+                Textarea::make('description')->label('Описание'),
+                Select::make('titles')->label('Фильмы и сериалы')->relationship('titles', 'name')->multiple()->searchable()->preload(),
+                TextInput::make('sort_order')->label('Порядок')->integer()->minValue(0)->maxValue(65535)->default(0)->required()
+                    ->helperText('Меньшее число — выше на главной.'),
+                Toggle::make('is_published')->label('Опубликовано'),
             ]);
         }
 
         public static function table(Table $table): Table
         {
             return $table->columns([
-                TextColumn::make('name')->searchable(),
-                TextColumn::make('titles_count')->counts('titles'),
-                IconColumn::make('is_published')->boolean(),
+                TextColumn::make('name')->label('Название')->searchable(),
+                TextColumn::make('titles_count')->label('Карточек')->counts('titles'),
+                IconColumn::make('is_published')->label('Опубликовано')->boolean(),
             ])->recordActions([EditAction::make()])
                 ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
         }
