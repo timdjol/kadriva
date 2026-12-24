@@ -12,12 +12,12 @@ const router = createRouter({
         { path: '/series/:slugId', name: 'series', component: () => import('./views/TitleView.vue') },
         { path: '/account', name: 'account', component: () => import('./views/AccountView.vue') },
         { path: '/reset-password/:token', name: 'reset-password', component: () => import('./views/ResetPasswordView.vue') },
-        { path: '/:pathMatch(.*)*', redirect: '/' },
+        { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./views/NotFoundView.vue') },
     ],
 });
 
 router.afterEach((to) => {
-    const labels = { home: 'Главная', catalog: 'Каталог', search: 'Поиск', title: 'Просмотр', movie: 'Фильм', series: 'Сериал', account: 'Мой профиль', 'reset-password': 'Сброс пароля' };
+    const labels = { home: 'Главная', catalog: 'Каталог', search: 'Поиск', title: 'Просмотр', movie: 'Фильм', series: 'Сериал', account: 'Мой профиль', 'reset-password': 'Сброс пароля', 'not-found': 'Страница не найдена' };
     document.title = `${labels[to.name] || 'Кино'} — Kadriva`;
 });
 

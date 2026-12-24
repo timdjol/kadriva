@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\Rule;
 
 class Title extends Model
 {
@@ -30,6 +31,46 @@ class Title extends Model
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('is_published', true);
+    }
+
+    /**
+     * Validation rules for the catalog filters, shared by the API and the server-rendered page.
+     */
+    public static function catalogRules(): array
+    {
+        return [
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'type' => ['sometimes', Rule::in(['movie', 'series'])],
+            'genre' => ['sometimes', 'integer', 'exists:genres,id'],
+            'year' => ['sometimes', 'integer', 'min:1888', 'max:2100'],
+            'rating' => ['sometimes', 'numeric', 'between:0,10'],
+            'sort' => ['sometimes', Rule::in(['popular', 'rating', 'release_date'])],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters  validated with catalogRules()
+     */
+    public function scopeCatalog(Builder $query, array $filters): Builder
+    {
+        $sort = ['popular' => 'popularity', 'rating' => 'rating', 'release_date' => 'release_date'];
+
+        return $query
+            ->when($filters['type'] ?? null, fn ($q, $value) => $q->where('type', $value))
+            ->when($filters['genre'] ?? null, fn ($q, $value) => $q->whereHas('genres', fn ($genres) => $genres->whereKey($value)))
+            ->when($filters['year'] ?? null, fn ($q, $value) => $q->where('release_year', $value))
+            ->when(isset($filters['rating']), fn ($q) => $q->where('rating', '>=', $filters['rating']))
+            ->orderByDesc($sort[$filters['sort'] ?? 'popular'])
+            // Equal values need a fixed order, otherwise titles repeat or vanish between pages.
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Address of the title on the site.
+     */
+    public function path(): string
+    {
+        return ($this->type === 'series' ? '/series/' : '/movies/').$this->slug.'-'.$this->id;
     }
 
     public function credits(): HasMany

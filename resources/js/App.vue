@@ -61,6 +61,7 @@ onUnmounted(() => window.removeEventListener('keydown', spatialKeydown));
     </main>
     <footer class="site-footer">
         <div class="shell"><RouterLink to="/" class="brand-small focusable" aria-label="Kadriva — на главную"><img src="/brand/kadriva-logo.svg" alt="Kadriva" width="144" height="36" /></RouterLink><span>Кино, которое хочется смотреть</span><span>© {{ new Date().getFullYear() }}</span></div>
+        <p class="shell tmdb-notice">О данных. Описания, рейтинги и изображения: <a class="focusable" href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. <span lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
     </footer>
     <div v-if="session.countryPrompt" class="notice-banner country-banner" role="dialog" aria-label="Подтверждение страны">
         <p>Похоже, вы в стране <strong>{{ session.countryPrompt.code }}</strong>. Подтвердите, чтобы показать доступные источники.</p>

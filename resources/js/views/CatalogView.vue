@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { api, listFrom } from '../services/api';
 import CustomSelect from '../components/CustomSelect.vue';
 import MediaCard from '../components/MediaCard.vue';
+import PaginationNav from '../components/PaginationNav.vue';
 import StatePanel from '../components/StatePanel.vue';
 
 const route = useRoute();
@@ -67,7 +68,7 @@ async function load() {
 }
 
 function pageTo(page) {
-    if (page < 1 || page > Number(meta.value.last_page || meta.value.total_pages || 1)) return;
+    if (page < 1 || page > Number(meta.value.last_page || 1)) return;
     filters.page = page;
     load();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -100,10 +101,6 @@ onMounted(async () => {
         <div v-if="!loading && items.length" class="media-grid">
             <MediaCard v-for="item in items" :key="item.id" :item="item" />
         </div>
-        <nav v-if="Number(meta.last_page || meta.total_pages) > 1" class="pagination" aria-label="Страницы каталога">
-            <button class="focusable" :disabled="filters.page <= 1" @click="pageTo(filters.page - 1)">←</button>
-            <span>Страница {{ filters.page }} из {{ meta.last_page || meta.total_pages }}</span>
-            <button class="focusable" :disabled="filters.page >= Number(meta.last_page || meta.total_pages)" @click="pageTo(filters.page + 1)">→</button>
-        </nav>
+        <PaginationNav :page="filters.page" :last-page="Number(meta.last_page || 1)" label="Страницы каталога" @change="pageTo" />
     </div>
 </template>

@@ -40,7 +40,8 @@ trait ReadsVideoSources
             $source->mode,
             $source->url,
             $source->provider?->name,
-            $source->legal_basis,
+            $source->audio_languages ?? [],
+            $source->subtitle_languages ?? [],
         );
     }
 }

@@ -1,6 +1,9 @@
 <?php
 
 return [
+    // Wording required by the TMDB API terms; do not translate or shorten it.
+    'tmdb_notice' => 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+
     'countries' => [
         'KG' => 'Кыргызстан',
         'KZ' => 'Казахстан',

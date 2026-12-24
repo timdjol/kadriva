@@ -54,7 +54,9 @@ return Application::configure(basePath: dirname(__DIR__))
         });
         $exceptions->render(function (NotFoundHttpException $exception, Request $request) {
             if (! $request->is('api/*')) {
-                return null;
+                return $request->is('admin', 'admin/*', 'livewire*') || $request->expectsJson()
+                    ? null
+                    : response()->view('welcome', ['pageTitle' => 'Страница не найдена — Kadriva', 'noindex' => true], 404);
             }
 
             return response()->json([

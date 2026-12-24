@@ -10,7 +10,6 @@ use App\Models\Genre;
 use App\Models\Title;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class CatalogController extends Controller
 {
@@ -81,23 +80,7 @@ class CatalogController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'page' => ['sometimes', 'integer', 'min:1'],
-            'type' => ['sometimes', Rule::in(['movie', 'series'])],
-            'genre' => ['sometimes', 'integer', 'exists:genres,id'],
-            'year' => ['sometimes', 'integer', 'min:1888', 'max:2100'],
-            'rating' => ['sometimes', 'numeric', 'between:0,10'],
-            'sort' => ['sometimes', Rule::in(['popular', 'rating', 'release_date'])],
-        ]);
-
-        $sort = ['popular' => 'popularity', 'rating' => 'rating', 'release_date' => 'release_date'];
-        $query = Title::published()->with('genres')
-            ->when($validated['type'] ?? null, fn ($q, $value) => $q->where('type', $value))
-            ->when($validated['genre'] ?? null, fn ($q, $value) => $q->whereHas('genres', fn ($genres) => $genres->whereKey($value)))
-            ->when($validated['year'] ?? null, fn ($q, $value) => $q->where('release_year', $value))
-            ->when(isset($validated['rating']), fn ($q) => $q->where('rating', '>=', $validated['rating']))
-            ->orderByDesc($sort[$validated['sort'] ?? 'popular']);
-        $page = $query->paginate(20);
+        $page = Title::published()->with('genres')->catalog($request->validate(Title::catalogRules()))->paginate(20);
 
         return $this->success(
             collect($page->items())->map($this->titleData(...)),
@@ -142,7 +125,7 @@ class CatalogController extends Controller
                 ->where('name', 'like', "%{$escaped}%")
                 ->orWhere('original_name', 'like', "%{$escaped}%")
                 ->orWhereHas('credits', fn ($credits) => $credits->where('name', 'like', "%{$escaped}%")))
-            ->orderByDesc('popularity')
+            ->orderByDesc('popularity')->orderByDesc('id')
             ->paginate($validated['limit'] ?? 20);
 
         return $this->success(

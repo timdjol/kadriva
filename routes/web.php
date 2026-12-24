@@ -1,38 +1,16 @@
 <?php
 
-use App\Models\Title;
+use App\Http\Controllers\SiteController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/sitemap.xml', function () {
-    $urls = Title::query()->where('is_published', true)->get()
-        ->map(fn (Title $title) => sprintf(
-            '<url><loc>%s</loc><lastmod>%s</lastmod></url>',
-            e(url(($title->type === 'series' ? '/series/' : '/movies/').$title->slug.'-'.$title->id)),
-            $title->updated_at->toAtomString(),
-        ))->implode('');
+Route::get('/robots.txt', [SiteController::class, 'robots']);
+Route::get('/sitemap.xml', [SiteController::class, 'sitemap']);
 
-    return response(
-        '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        .'<url><loc>'.e(url('/')).'</loc></url>'.$urls.'</urlset>',
-        200,
-        ['Content-Type' => 'application/xml'],
-    );
-});
-
-Route::view('/reset-password/{token}', 'welcome')->name('password.reset');
-
-Route::get('/{section}/{slugId}', function (string $section, string $slugId) {
-    abort_unless(preg_match('/-(\d+)$/', $slugId, $matches), 404);
-    $title = Title::query()->whereKey($matches[1])->where('is_published', true)->firstOrFail();
-    abort_unless(($section === 'series') === ($title->type === 'series'), 404);
-
-    return view('welcome', [
-        'title' => $title,
-        'pageTitle' => $title->name.' — Kadriva',
-        'description' => str($title->description)->limit(155),
-        'image' => $title->backdrop_url ?: $title->poster_url,
-    ]);
-})->whereIn('section', ['movies', 'series']);
-
-Route::view('/{path?}', 'welcome')
-    ->where('path', '^(?!admin(?:/|$)|api(?:/|$)|up$).*$');
+// Every page of the SPA is listed here. Anything else gets the same shell with status 404 (see bootstrap/app.php).
+Route::get('/', [SiteController::class, 'home']);
+Route::get('/catalog', [SiteController::class, 'catalog']);
+Route::get('/titles/{id}', [SiteController::class, 'titleById'])->where('id', '\d{1,18}');
+Route::get('/{section}/{slugId}', [SiteController::class, 'title'])->whereIn('section', ['movies', 'series']);
+Route::get('/search', [SiteController::class, 'hidden']);
+Route::get('/account', [SiteController::class, 'hidden']);
+Route::get('/reset-password/{token}', [SiteController::class, 'hidden'])->name('password.reset');

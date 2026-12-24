@@ -7,6 +7,7 @@ import { useSessionStore } from '../stores/session';
 import CustomSelect from '../components/CustomSelect.vue';
 import StatePanel from '../components/StatePanel.vue';
 import VideoPlayer from '../components/VideoPlayer.vue';
+import NotFoundView from './NotFoundView.vue';
 
 const route = useRoute();
 const session = useSessionStore();
@@ -18,6 +19,7 @@ const selectedEpisode = ref(null);
 const selectedOption = ref(null);
 const loading = ref(true);
 const error = ref('');
+const notFound = ref(false);
 const favoriteBusy = ref(false);
 const titleId = computed(() => {
     if (route.params.id) return route.params.id;
@@ -35,6 +37,11 @@ const statusLabel = computed(() => {
     const status = String(selectedOption.value?.mode || selectedOption.value?.type || selectedOption.value?.status || '').toUpperCase();
     return { DIRECT: 'Доступно', HLS: 'Доступно', EMBED: 'Встроенный плеер', EXTERNAL: 'Внешний сервис', TRAILER: 'Только трейлер', UNAVAILABLE: 'Недоступно' }[status] || 'Проверяем';
 });
+
+const languages = computed(() => [
+    ['Озвучка', selectedOption.value?.audio_languages],
+    ['Субтитры', selectedOption.value?.subtitle_languages],
+].filter(([, list]) => list?.length).map(([label, list]) => ({ label, names: list.map((item) => item.name).join(', ') })));
 
 let watchRequest = 0;
 let loadRequest = 0;
@@ -57,6 +64,7 @@ async function load() {
     const request = ++loadRequest;
     loading.value = true;
     error.value = '';
+    notFound.value = false;
     seasons.value = [];
     selectedSeason.value = null;
     selectedEpisode.value = null;
@@ -78,7 +86,10 @@ async function load() {
         if (request !== loadRequest) return;
         await loadWatch();
     } catch (exception) {
-        if (request === loadRequest) error.value = exception.userMessage;
+        if (request !== loadRequest) return;
+        notFound.value = exception.response?.status === 404;
+        if (notFound.value) document.title = 'Страница не найдена — Kadriva';
+        else error.value = exception.userMessage;
     } finally {
         if (request === loadRequest) loading.value = false;
     }
@@ -101,7 +112,8 @@ onMounted(load);
 
 <template>
     <div>
-        <StatePanel v-if="loading || error" :loading="loading" :error="error" @retry="load" />
+        <NotFoundView v-if="notFound" />
+        <StatePanel v-else-if="loading || error" :loading="loading" :error="error" @retry="load" />
         <template v-else-if="title">
             <section class="detail-hero" :style="backdropOf(title) ? { backgroundImage: `linear-gradient(90deg, #141111 3%, rgba(20,17,17,.82) 52%, rgba(20,17,17,.25)), linear-gradient(0deg, #141111, transparent 40%), url('${backdropOf(title)}')` } : {}">
                 <div class="shell detail-layout">
@@ -147,6 +159,9 @@ onMounted(load);
                     <div v-if="watchOptions.length > 1" class="option-tabs" role="tablist">
                         <button v-for="(option, index) in watchOptions" :key="option.id || index" class="focusable" :class="{ active: selectedOption === option }" @click="selectedOption = option">{{ option.label || option.provider || `Источник ${index + 1}` }}</button>
                     </div>
+                    <dl v-if="languages.length" class="source-languages">
+                        <div v-for="item in languages" :key="item.label"><dt>{{ item.label }}:</dt><dd>{{ item.names }}</dd></div>
+                    </dl>
                     <VideoPlayer :title-id="titleId" :episode-id="selectedEpisode?.id" :option="selectedOption" />
                 </section>
             </div>
