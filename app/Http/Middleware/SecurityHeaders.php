@@ -23,10 +23,14 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        if (config('cinema.private')) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        }
+        // hls.js feeds the video through a blob: address and unpacks segments in a blob: worker.
         $response->headers->set(
             'Content-Security-Policy',
             "default-src 'self'; script-src 'self' 'unsafe-inline'{$eval}{$vite}; style-src 'self' 'unsafe-inline'{$vite}; "
-            ."img-src 'self' data: https://image.tmdb.org; media-src 'self' https:; "
+            ."img-src 'self' data: https://image.tmdb.org; media-src 'self' https: blob:; worker-src 'self' blob:; "
             ."connect-src 'self' https:{$vite}; frame-src 'self' {$frameHosts}; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
         );
 

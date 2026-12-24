@@ -5,6 +5,8 @@ namespace App\Domain\Video;
 enum VideoMode: string
 {
     case Direct = 'DIRECT';
+    /** A file from the owner's disk; the player receives it as DIRECT. */
+    case File = 'FILE';
     case Embed = 'EMBED';
     case External = 'EXTERNAL';
     case Trailer = 'TRAILER';
@@ -17,7 +19,7 @@ enum VideoMode: string
      */
     public static function sources(): array
     {
-        return [self::Direct, self::Embed, self::External, self::Trailer];
+        return [self::File, self::Direct, self::Embed, self::External, self::Trailer];
     }
 
     /**
@@ -28,10 +30,16 @@ enum VideoMode: string
         return in_array($this, [self::Direct, self::Embed], true);
     }
 
+    public function adminOnly(): bool
+    {
+        return $this === self::File || $this->requiresPermission();
+    }
+
     public function label(): string
     {
         return match ($this) {
             self::Direct => 'Прямое видео (HLS/MP4)',
+            self::File => 'Файл с диска',
             self::Embed => 'Встроенный плеер',
             self::External => 'Внешняя ссылка',
             self::Trailer => 'Трейлер',
@@ -42,7 +50,7 @@ enum VideoMode: string
     public function rank(): int
     {
         return match ($this) {
-            self::Direct, self::Embed => 1,
+            self::File, self::Direct, self::Embed => 1,
             self::External => 2,
             self::Trailer => 3,
             self::Unavailable => 4,

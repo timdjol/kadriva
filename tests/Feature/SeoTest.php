@@ -81,4 +81,12 @@ class SeoTest extends TestCase
         }
         $this->get('/')->assertOk()->assertSee($title->path())->assertSee('not endorsed or certified by TMDB');
     }
+
+    public function test_privacy_policy_is_public_and_its_draft_is_not_indexed(): void
+    {
+        $draft = str_contains(file_get_contents(resource_path('legal/privacy.html')), '[');
+
+        $page = $this->get('/privacy')->assertOk()->assertSee('Политика конфиденциальности')->assertSee('YouTube');
+        $draft ? $page->assertSee('noindex') : $page->assertDontSee('noindex');
+    }
 }

@@ -16,11 +16,13 @@ use App\Models\User;
 use App\Models\WatchProgress;
 use App\Services\HomePage;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -45,6 +47,16 @@ class AppServiceProvider extends ServiceProvider
     {
         ResetPassword::createUrlUsing(fn (User $user, string $token) => url('/reset-password/'.$token.'?email='.urlencode($user->email)));
 
+        // Signed without the host, so the link works whichever address of the site is opened.
+        VerifyEmail::createUrlUsing(fn (User $user) => url(URL::temporarySignedRoute('verification.verify', now()->addDay(), [
+            'id' => $user->getKey(),
+            'hash' => sha1($user->getEmailForVerification()),
+        ], absolute: false)));
+
+        RateLimiter::for('verification', fn (Request $request) => [
+            Limit::perMinute(1)->by('minute:'.$request->user()->id),
+            Limit::perHour(5)->by('hour:'.$request->user()->id),
+        ]);
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
         RateLimiter::for('search', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
         RateLimiter::for('tmdb', fn () => Limit::perMinute(60));

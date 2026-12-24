@@ -75,6 +75,20 @@ class SiteController extends Controller
         return $this->redirectTo($request, Title::published()->findOrFail((int) $id));
     }
 
+    public function privacy(): View
+    {
+        $html = file_get_contents(resource_path('legal/privacy.html'));
+
+        return view('welcome', [
+            'content' => 'seo.privacy',
+            'html' => $html,
+            'pageTitle' => 'Политика конфиденциальности — Kadriva',
+            'description' => 'Какие данные получает Kadriva, зачем они нужны и как их удалить.',
+            // Square brackets mark the gaps of the draft.
+            'noindex' => str_contains($html, '['),
+        ]);
+    }
+
     /**
      * Personal and search pages: they work in the SPA but must stay out of search results.
      */
@@ -85,12 +99,18 @@ class SiteController extends Controller
 
     public function robots(): Response
     {
+        if (config('cinema.private')) {
+            // Pages stay readable for crawlers so that they see the noindex header; they hold no data.
+            return response("User-agent: *\nDisallow: /admin\n", 200, ['Content-Type' => 'text/plain']);
+        }
+
         // /api stays open: search engines need it to render the SPA.
         return response("User-agent: *\nDisallow: /admin\n\nSitemap: ".url('/sitemap.xml')."\n", 200, ['Content-Type' => 'text/plain']);
     }
 
     public function sitemap(): Response
     {
+        abort_if(config('cinema.private'), 404);
         $urls = Title::published()->orderBy('id')->get(['id', 'type', 'slug', 'updated_at'])
             ->map(fn (Title $title) => sprintf(
                 '<url><loc>%s</loc><lastmod>%s</lastmod></url>',

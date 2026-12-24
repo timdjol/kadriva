@@ -115,6 +115,8 @@ paths:
       responses:
         "201":
           $ref: "#/components/responses/Success"
+        "403":
+          description: Регистрация закрыта (личный сайт, SITE_PRIVATE=true)
         "422":
           $ref: "#/components/responses/ValidationError"
   /auth/me:
@@ -127,6 +129,14 @@ paths:
           $ref: "#/components/responses/Success"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+  /auth/email/verification-notification:
+    post:
+      tags: [Auth]
+      summary: Повторная отправка письма для подтверждения email
+      security: [{ sanctum: [] }]
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
   /auth/login:
     post:
       tags: [Auth]
@@ -277,6 +287,27 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Success"
+  /me:
+    delete:
+      tags: [Account]
+      summary: Удалить свой аккаунт и связанные данные
+      security: [{ sanctum: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password }
+      responses:
+        "200":
+          $ref: "#/components/responses/Success"
+        "403":
+          description: Email не подтверждён или это аккаунт сотрудника
+        "422":
+          $ref: "#/components/responses/ValidationError"
 components:
   securitySchemes:
     sanctum:

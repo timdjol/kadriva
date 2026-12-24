@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,6 +22,10 @@ class AuthController extends Controller
 
     public function register(Request $request): JsonResponse
     {
+        if (config('cinema.private')) {
+            return $this->error('REGISTRATION_CLOSED', 'Регистрация закрыта. Пользователей добавляет администратор.', 403);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
@@ -33,6 +38,7 @@ class AuthController extends Controller
             'role' => 'user',
             'country_code' => $data['country_code'] ?? 'KG',
         ]);
+        event(new Registered($user));
         Auth::guard('web')->login($user);
         if ($request->hasSession()) {
             $request->session()->regenerate();
@@ -94,7 +100,8 @@ class AuthController extends Controller
         $status = PasswordBroker::reset(
             $data,
             function (User $user, string $password): void {
-                $user->forceFill(['password' => $password])->save();
+                // The link came by email, so using it also proves the address.
+                $user->forceFill(['password' => $password, 'email_verified_at' => $user->email_verified_at ?? now()])->save();
                 event(new PasswordReset($user));
             }
         );
@@ -106,8 +113,18 @@ class AuthController extends Controller
         return $this->success(['message' => 'Пароль обновлён. Теперь можно войти.']);
     }
 
+    public function sendVerification(Request $request): JsonResponse
+    {
+        if ($request->user()->hasVerifiedEmail()) {
+            return $this->success(['message' => 'Email уже подтверждён.']);
+        }
+        $request->user()->sendEmailVerificationNotification();
+
+        return $this->success(['message' => 'Письмо отправлено. Проверьте почту и папку «Спам».']);
+    }
+
     private function userData(User $user): array
     {
-        return $user->only(['id', 'name', 'email', 'role', 'country_code']);
+        return $user->only(['id', 'name', 'email', 'role', 'country_code']) + ['email_verified' => $user->hasVerifiedEmail()];
     }
 }

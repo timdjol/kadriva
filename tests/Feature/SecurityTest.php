@@ -60,4 +60,12 @@ class SecurityTest extends TestCase
 
         $this->assertDatabaseCount('audit_logs', 0);
     }
+
+    public function test_csp_lets_the_hls_library_play_streams(): void
+    {
+        $policy = $this->get('/up')->headers->get('Content-Security-Policy');
+
+        $this->assertStringContainsString("media-src 'self' https: blob:;", $policy);
+        $this->assertStringContainsString("worker-src 'self' blob:;", $policy);
+    }
 }

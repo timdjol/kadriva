@@ -20,6 +20,8 @@ async function request(method, url, options = {}) {
         const envelope = response.data || {};
         return { data: envelope.data, meta: envelope.meta || {}, errors: envelope.errors || [] };
     } catch (error) {
+        // The session has expired: the store drops the user. /auth/me is how the app asks whether there is one.
+        if (error.response?.status === 401 && url !== '/auth/me') window.dispatchEvent(new Event('session-expired'));
         error.userMessage = messageFrom(error);
         error.fields = error.response?.data?.errors?.find((item) => item.fields)?.fields || {};
         throw error;
@@ -41,6 +43,7 @@ export const api = {
     login: (payload) => request('post', '/auth/login', { data: payload }),
     forgotPassword: (email) => request('post', '/auth/forgot-password', { data: { email } }),
     resetPassword: (payload) => request('post', '/auth/reset-password', { data: payload }),
+    resendVerification: () => request('post', '/auth/email/verification-notification'),
     logout: () => request('post', '/auth/logout'),
     favorites: () => request('get', '/me/favorites'),
     addFavorite: (titleId) => request('post', '/me/favorites', { data: { title_id: titleId } }),
@@ -48,6 +51,7 @@ export const api = {
     progress: (titleId, episodeId) => request('get', `/me/progress/${titleId}`, { params: { episode_id: episodeId || undefined } }),
     saveProgress: (titleId, payload) => request('put', `/me/progress/${titleId}`, { data: payload }),
     history: () => request('get', '/me/history'),
+    deleteAccount: (password) => request('delete', '/me', { data: { password } }),
     settings: (countryCode) => request('put', '/me/settings', { data: { country_code: countryCode } }),
 };
 

@@ -30,6 +30,8 @@ trait ReadsVideoSources
                 || in_array(strtoupper($country), $source->countries, true))
             ->filter(fn (VideoSource $source) => ! in_array($source->mode, [VideoMode::Direct, VideoMode::Embed], true)
                 || filled($source->legal_basis))
+            // Own files must never be offered to the public.
+            ->reject(fn (VideoSource $source) => $source->mode === VideoMode::File && ! config('cinema.private'))
             ->sortBy(fn (VideoSource $source) => sprintf('%02d-%d-%05d', $source->mode->rank(), $source->episode_id === $episodeId ? 0 : 1, $source->priority))
             ->values();
     }
@@ -37,8 +39,8 @@ trait ReadsVideoSources
     protected function optionFrom(VideoSource $source): VideoOption
     {
         return new VideoOption(
-            $source->mode,
-            $source->url,
+            $source->mode === VideoMode::File ? VideoMode::Direct : $source->mode,
+            $source->mode === VideoMode::File ? "/media/{$source->id}" : $source->url,
             $source->provider?->name,
             $source->audio_languages ?? [],
             $source->subtitle_languages ?? [],

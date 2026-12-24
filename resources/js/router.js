@@ -11,13 +11,14 @@ const router = createRouter({
         { path: '/movies/:slugId', name: 'movie', component: () => import('./views/TitleView.vue') },
         { path: '/series/:slugId', name: 'series', component: () => import('./views/TitleView.vue') },
         { path: '/account', name: 'account', component: () => import('./views/AccountView.vue') },
+        { path: '/privacy', name: 'privacy', component: () => import('./views/PrivacyView.vue') },
         { path: '/reset-password/:token', name: 'reset-password', component: () => import('./views/ResetPasswordView.vue') },
         { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./views/NotFoundView.vue') },
     ],
 });
 
 router.afterEach((to) => {
-    const labels = { home: 'Главная', catalog: 'Каталог', search: 'Поиск', title: 'Просмотр', movie: 'Фильм', series: 'Сериал', account: 'Мой профиль', 'reset-password': 'Сброс пароля', 'not-found': 'Страница не найдена' };
+    const labels = { home: 'Главная', catalog: 'Каталог', search: 'Поиск', title: 'Просмотр', movie: 'Фильм', series: 'Сериал', account: 'Мой профиль', 'reset-password': 'Сброс пароля', 'not-found': 'Страница не найдена', privacy: 'Политика конфиденциальности' };
     document.title = `${labels[to.name] || 'Кино'} — Kadriva`;
 });
 

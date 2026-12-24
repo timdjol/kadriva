@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" @if (config('cinema.private')) data-private @endif>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,7 +33,7 @@
         <div class="static-page shell page">
             <nav><a href="/">Kadriva</a> · <a href="/catalog">Каталог</a></nav>
             @include($content)
-            <footer><p>{{ config('cinema.tmdb_notice') }}</p></footer>
+            <footer><p>{{ config('cinema.tmdb_notice') }}</p><p><a href="/privacy">Политика конфиденциальности</a></p></footer>
         </div>
         @endisset
     </div>

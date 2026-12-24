@@ -16,7 +16,7 @@ final class MockVideoProvider implements VideoProviderInterface
 
     public function getAvailability(Title $content, string $country, ?int $episodeId = null): array
     {
-        return $this->sourcesFor($content, $country, $episodeId, [VideoMode::Direct, VideoMode::Embed])
+        return $this->sourcesFor($content, $country, $episodeId, [VideoMode::File, VideoMode::Direct, VideoMode::Embed])
             ->map($this->optionFrom(...))
             ->all();
     }

@@ -30,7 +30,7 @@ class DatabaseSeeder extends Seeder
             User::updateOrCreate(['email' => $account['email']], $account + [
                 'password' => Hash::make('password'),
                 'country_code' => 'KG',
-            ]);
+            ])->markEmailAsVerified();
         }
 
         $genres = collect([

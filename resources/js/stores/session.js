@@ -13,6 +13,9 @@ export const useSessionStore = defineStore('session', () => {
     const cookieAccepted = ref(localStorage.getItem('cinema-cookie-consent') === '1');
 
     const authenticated = computed(() => Boolean(user.value));
+    // Set by the server on the <html> tag (SITE_PRIVATE).
+    const isPrivate = document.documentElement.hasAttribute('data-private');
+    const ready = ref(false);
 
     function setUser(value) {
         user.value = value?.user || value || null;
@@ -60,6 +63,8 @@ export const useSessionStore = defineStore('session', () => {
             await loadFavorites();
         } catch {
             user.value = null;
+        } finally {
+            ready.value = true;
         }
     }
 
@@ -70,7 +75,8 @@ export const useSessionStore = defineStore('session', () => {
     }
 
     async function login(payload) {
-        const response = await api.login(payload);
+        // A personal cinema stays signed in: typing a password with a TV remote is painful.
+        const response = await api.login({ ...payload, remember: isPrivate });
         setUser(response.data);
         await loadFavorites();
         authOpen.value = false;
@@ -80,13 +86,23 @@ export const useSessionStore = defineStore('session', () => {
         const response = await api.register(payload);
         setUser(response.data);
         await loadFavorites();
-        authOpen.value = false;
+        // The dialog stays open to say that a letter is on its way.
+        authMode.value = 'registered';
+    }
+
+    function clear() {
+        user.value = null;
+        favoriteIds.value = new Set();
     }
 
     async function logout() {
         await api.logout();
-        user.value = null;
-        favoriteIds.value = new Set();
+        clear();
+    }
+
+    async function deleteAccount(password) {
+        await api.deleteAccount(password);
+        clear();
     }
 
     function requestAuth(mode = 'login') {
@@ -116,5 +132,5 @@ export const useSessionStore = defineStore('session', () => {
         if (authenticated.value) await api.settings(code);
     }
 
-    return { user, country, countries, favoriteIds, authOpen, authMode, countryPrompt, cookieAccepted, authenticated, setUser, hydrate, loadCountries, confirmCountry, acceptCookies, loadFavorites, login, register, logout, requestAuth, toggleFavorite, changeCountry };
+    return { user, country, countries, favoriteIds, authOpen, authMode, countryPrompt, cookieAccepted, authenticated, isPrivate, ready, clear, setUser, hydrate, loadCountries, confirmCountry, acceptCookies, loadFavorites, login, register, logout, deleteAccount, requestAuth, toggleFavorite, changeCountry };
 });

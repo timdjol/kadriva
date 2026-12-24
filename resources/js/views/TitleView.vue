@@ -23,6 +23,7 @@ const loading = ref(true);
 const error = ref('');
 const notFound = ref(false);
 const favoriteBusy = ref(false);
+const player = ref(null);
 const titleId = computed(() => {
     if (route.params.id) return route.params.id;
     return String(route.params.slugId || '').match(/-(\d+)$/)?.[1] || route.params.slugId;
@@ -103,6 +104,19 @@ function chooseSeason(id) {
     selectedSeason.value = seasons.value.find((item) => String(item.id) === String(id)) || seasons.value[0];
     selectedEpisode.value = selectedSeason.value?.episodes?.[0] || null;
 }
+const nextEpisode = computed(() => {
+    const index = episodes.value.findIndex((item) => item.id === selectedEpisode.value?.id);
+    return index < 0 ? null : episodes.value[index + 1] || null;
+});
+const playerTitle = computed(() => titleName(title.value));
+
+function watchNow(event) {
+    // Other sources only need the page scrolled to them.
+    if (!player.value?.playable) return;
+    event.preventDefault();
+    player.value.start();
+}
+
 async function toggleFavorite() {
     favoriteBusy.value = true;
     try { await session.toggleFavorite(titleId.value); } finally { favoriteBusy.value = false; }
@@ -130,12 +144,12 @@ onMounted(load);
                         <span class="eyebrow">{{ title.type === 'series' ? 'Сериал' : 'Фильм' }}</span>
                         <h1>{{ titleName(title) }}</h1>
                         <p v-if="title.original_title || title.original_name" class="original-title">{{ title.original_title || title.original_name }}</p>
-                        <div class="hero-meta"><span class="rating-inline">★ {{ ratingOf(title) }} {{ title.rating_source || 'TMDB' }}</span><span>{{ yearOf(title) }}</span><span v-if="durationLabel(title.runtime_minutes || title.duration || title.runtime)">{{ durationLabel(title.runtime_minutes || title.duration || title.runtime) }}</span><span v-if="title.country_code">{{ title.country_code }}</span><span v-if="title.age_rating">{{ title.age_rating }}</span></div>
+                        <div class="hero-meta"><span v-if="ratingOf(title) !== '—'" class="rating-inline">★ {{ ratingOf(title) }} {{ title.rating_source || 'TMDB' }}</span><span v-if="yearOf(title) !== '—'">{{ yearOf(title) }}</span><span v-if="durationLabel(title.runtime_minutes || title.duration || title.runtime)">{{ durationLabel(title.runtime_minutes || title.duration || title.runtime) }}</span><span v-if="title.country_code">{{ title.country_code }}</span><span v-if="title.age_rating">{{ title.age_rating }}</span></div>
                         <div class="chips"><span v-for="genre in genres" :key="genre">{{ genre }}</span></div>
                         <p class="overview">{{ title.overview || title.description || 'Описание скоро появится.' }}</p>
                         <p v-if="title.actors?.length" class="actors">В ролях: {{ title.actors.map((actor) => actor.name).join(', ') }}</p>
                         <div class="button-row">
-                            <a class="button button-primary focusable" href="#player"><span aria-hidden="true">▶</span> Смотреть</a>
+                            <a class="button button-primary focusable" href="#player" @click="watchNow"><span aria-hidden="true">▶</span> Смотреть</a>
                             <button class="button button-secondary focusable" :disabled="favoriteBusy" @click="toggleFavorite">
                                 <span aria-hidden="true">{{ isFavorite ? '♥' : '♡' }}</span> {{ isFavorite ? 'В избранном' : 'В избранное' }}
                             </button>
@@ -167,7 +181,7 @@ onMounted(load);
                     <dl v-if="languages.length" class="source-languages">
                         <div v-for="item in languages" :key="item.label"><dt>{{ item.label }}:</dt><dd>{{ item.names }}</dd></div>
                     </dl>
-                    <VideoPlayer :title-id="titleId" :episode-id="selectedEpisode?.id" :option="selectedOption" />
+                    <VideoPlayer ref="player" :title-id="titleId" :episode-id="selectedEpisode?.id" :option="selectedOption" :title="playerTitle" :has-next="Boolean(nextEpisode)" @next="selectedEpisode = nextEpisode" />
                 </section>
             </div>
         </template>

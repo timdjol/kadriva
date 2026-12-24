@@ -17,6 +17,7 @@ final class DatabaseVideoProvider implements VideoProviderInterface
     public function getAvailability(Title $content, string $country, ?int $episodeId = null): array
     {
         return $this->sourcesFor($content, $country, $episodeId, [
+            VideoMode::File,
             VideoMode::Direct,
             VideoMode::Embed,
             VideoMode::External,

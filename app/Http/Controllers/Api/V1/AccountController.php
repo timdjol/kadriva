@@ -8,6 +8,8 @@ use App\Models\Title;
 use App\Models\WatchProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class AccountController extends Controller
 {
@@ -77,6 +79,29 @@ class AccountController extends Controller
         $request->user()->update($data);
 
         return $this->success($request->user()->only(['id', 'name', 'email', 'role', 'country_code']));
+    }
+
+    public function destroy(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($user->role !== 'user') {
+            return $this->error('STAFF_ACCOUNT', 'Аккаунт сотрудника может удалить только администратор.', 403);
+        }
+        if (! $user->hasVerifiedEmail()) {
+            return $this->error('EMAIL_NOT_VERIFIED', 'Сначала подтвердите email.', 403);
+        }
+        $request->validate(['password' => ['required', 'string', 'current_password']]);
+
+        // Log out first: otherwise the audit log would record a new entry on behalf of the deleted user.
+        Auth::guard('web')->logout();
+        Auth::guard('sanctum')->forgetUser();
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+        DB::transaction(fn () => $user->delete());
+
+        return $this->success(['message' => 'Аккаунт удалён.']);
     }
 
     public function history(Request $request): JsonResponse

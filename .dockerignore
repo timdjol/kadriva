@@ -3,6 +3,7 @@
 node_modules
 vendor
 storage/logs/*
+storage/app/videos
 database/database.sqlite
 public/build
 bootstrap/cache/*.php

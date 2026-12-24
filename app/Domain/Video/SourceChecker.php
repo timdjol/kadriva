@@ -27,7 +27,11 @@ class SourceChecker
 
     public function check(VideoSource $source): SourceStatus
     {
-        [$status, $message] = $this->probe($this->probeUrl($source->url));
+        [$status, $message] = match (true) {
+            $source->mode !== VideoMode::File => $this->probe($this->probeUrl($source->url)),
+            app(LocalVideos::class)->path($source->url) !== null => [SourceStatus::Ok, 'Файл на месте'],
+            default => [SourceStatus::Broken, 'Файла нет в папке'],
+        };
 
         // Quietly: a check is not an edit, so it must not be validated or audited as one.
         $source->forceFill([

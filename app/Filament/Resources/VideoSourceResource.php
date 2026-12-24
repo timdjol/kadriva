@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources {
 
+    use App\Domain\Video\LocalVideos;
     use App\Domain\Video\SourceChecker;
     use App\Domain\Video\SourceStatus;
     use App\Domain\Video\VideoMode;
@@ -46,11 +47,12 @@ namespace App\Filament\Resources {
 
         public static function canEdit(Model $record): bool
         {
-            return self::isAdmin() || ! $record->mode->requiresPermission();
+            return self::isAdmin() || ! $record->mode->adminOnly();
         }
 
         public static function form(Schema $schema): Schema
         {
+            $isFile = fn (Get $get): bool => self::mode($get('mode')) === VideoMode::File;
             $needsPermission = fn (Get $get): bool => self::mode($get('mode'))?->requiresPermission() ?? false;
 
             return $schema->components([
@@ -65,8 +67,13 @@ namespace App\Filament\Resources {
                     ->helperText('Источник показывается только у выбранной серии. Трейлер без серии виден у всех серий.'),
                 Select::make('provider_id')->label('Провайдер')->relationship('provider', 'name')->preload()->required(),
                 Select::make('mode')->label('Тип')->options(self::modeOptions())->live()->required()
-                    ->helperText(self::isAdmin() ? null : 'Встроенное и прямое воспроизведение добавляет администратор.'),
+                    ->helperText(self::isAdmin() ? null : 'Файлы, встроенное и прямое воспроизведение добавляет администратор.'),
+                Select::make('file')->label('Файл')->columnSpanFull()->searchable()
+                    ->options(fn (): array => collect(app(LocalVideos::class)->names())->mapWithKeys(fn (string $name) => [$name => $name])->all())
+                    ->visible($isFile)->required($isFile)
+                    ->helperText('MP4 или WebM из папки '.config('video.files_path').'. Добавляйте только видео, которые вправе смотреть и хранить. Файлы видны лишь после входа и только на личном сайте.'),
                 TextInput::make('url')->label('Ссылка')->url()->startsWith('https://')->required()->columnSpanFull()
+                    ->hidden($isFile)
                     ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
                         if (self::mode($get('mode')) === VideoMode::Embed
                             && ! in_array(parse_url((string) $value, PHP_URL_HOST), config('video.embed_hosts'), true)) {
@@ -121,7 +128,9 @@ namespace App\Filament\Resources {
                             $status = app(SourceChecker::class)->check($record);
                             Notification::make()->title($status->getLabel())->body($record->check_message)->color($status->getColor())->send();
                         }),
-                    EditAction::make()->mutateDataUsing(self::withConfirmation(...)),
+                    EditAction::make()
+                        ->mutateRecordDataUsing(fn (array $data): array => [...$data, 'file' => self::mode($data['mode']) === VideoMode::File ? $data['url'] : null])
+                        ->mutateDataUsing(self::withConfirmation(...)),
                 ])
                 ->checkIfRecordIsSelectableUsing(fn (VideoSource $record): bool => self::canEdit($record))
                 ->toolbarActions([BulkActionGroup::make([
@@ -141,6 +150,10 @@ namespace App\Filament\Resources {
         public static function withConfirmation(array $data): array
         {
             $needed = self::mode($data['mode'])?->requiresPermission() ?? false;
+            if (self::mode($data['mode']) === VideoMode::File) {
+                $data['url'] = $data['file'];
+            }
+            unset($data['file']);
 
             return [
                 ...$data,
@@ -157,7 +170,7 @@ namespace App\Filament\Resources {
         private static function modeOptions(): array
         {
             return collect(VideoMode::sources())
-                ->filter(fn (VideoMode $mode) => self::isAdmin() || ! $mode->requiresPermission())
+                ->filter(fn (VideoMode $mode) => self::isAdmin() || ! $mode->adminOnly())
                 ->mapWithKeys(fn (VideoMode $mode) => [$mode->value => $mode->label()])
                 ->all();
         }

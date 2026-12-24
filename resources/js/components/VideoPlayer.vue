@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import Hls from 'hls.js/dist/hls.light.min.js';
+import PlayerControls from './PlayerControls.vue';
 import { api } from '../services/api';
 import { useSessionStore } from '../stores/session';
 
@@ -8,13 +8,21 @@ const props = defineProps({
     titleId: { type: [Number, String], required: true },
     option: { type: Object, default: null },
     episodeId: { type: [Number, String], default: null },
+    title: { type: String, default: '' },
+    hasNext: { type: Boolean, default: false },
 });
+const emit = defineEmits(['next']);
 
 const session = useSessionStore();
 const video = ref(null);
+const root = ref(null);
+const controls = ref(null);
 const error = ref('');
 let hls;
+let mountRequest = 0;
 let lastSavedAt = 0;
+// Set while the next episode is on its way: the address that has finished playing.
+let playAfter = null;
 const kind = computed(() => String(props.option?.mode || props.option?.type || props.option?.status || props.option?.kind || '').toUpperCase());
 const source = computed(() => props.option?.url || props.option?.src || props.option?.source_url || '');
 // The YouTube player loads only after a click: until then YouTube learns nothing about the visitor.
@@ -53,14 +61,28 @@ async function restore() {
 }
 
 async function mountSource() {
+    const request = ++mountRequest;
     error.value = '';
     lastSavedAt = 0;
     hls?.destroy();
     hls = null;
     await nextTick();
-    if (!video.value || !canPlayDirect.value) return;
+    if (request !== mountRequest || !video.value || !canPlayDirect.value) return;
     const url = source.value;
     if (/\.m3u8($|\?)/i.test(url) && !video.value.canPlayType('application/vnd.apple.mpegurl')) {
+        // The previous source must not keep playing while the library loads.
+        video.value.removeAttribute('src');
+        video.value.load();
+        // The library is large and only streams need it; browsers with built-in HLS skip it.
+        let Hls;
+        try {
+            ({ default: Hls } = await import('hls.js/dist/hls.light.min.js'));
+        } catch {
+            if (request === mountRequest) error.value = 'Не удалось загрузить плеер. Проверьте соединение и обновите страницу.';
+            return;
+        }
+        // The visitor may have chosen another source or left the page meanwhile.
+        if (request !== mountRequest || !video.value) return;
         if (!Hls.isSupported()) {
             error.value = 'Этот браузер не поддерживает HLS-видео.';
             return;
@@ -76,19 +98,43 @@ async function mountSource() {
     }
 }
 
+async function onLoaded() {
+    await restore();
+    if (playAfter !== null && source.value !== playAfter) {
+        playAfter = null;
+        controls.value?.play();
+    }
+}
+
+function next() {
+    playAfter = source.value;
+    emit('next');
+}
+
+/** Starts the film on the whole screen, as the "Watch" button promises. */
+function start() {
+    root.value.scrollIntoView({ block: 'center' });
+    controls.value.enterFullscreen();
+    controls.value.play();
+    controls.value.focus();
+}
+
+defineExpose({ start, playable: canPlayDirect });
+
 function onVideoError() {
     if (canPlayDirect.value) error.value = 'Видео временно недоступно.';
 }
 
 watch(() => [props.option, props.episodeId], () => { trailerStarted.value = false; });
 watch(() => [props.option, props.episodeId], mountSource, { immediate: true, deep: true });
-onBeforeUnmount(() => { hls?.destroy(); save(true); });
+onBeforeUnmount(() => { mountRequest++; hls?.destroy(); save(true); });
 </script>
 
 <template>
-    <section class="player-shell" aria-label="Видеоплеер">
-        <video v-if="canPlayDirect" ref="video" controls playsinline preload="metadata" :poster="option?.poster_url || ''"
-            @loadedmetadata="restore" @timeupdate="save(false)" @pause="save(true)" @ended="save(true)" @error="onVideoError" />
+    <section ref="root" class="player-shell" :class="{ focusable: canPlayDirect }" :tabindex="canPlayDirect ? 0 : undefined" aria-label="Видеоплеер">
+        <video v-if="canPlayDirect" ref="video" playsinline preload="metadata" :poster="option?.poster_url || ''"
+            @loadedmetadata="onLoaded" @timeupdate="save(false)" @pause="save(true)" @ended="save(true)" @error="onVideoError" />
+        <PlayerControls v-if="canPlayDirect && video && root" ref="controls" :key="title" :video="video" :root="root" :title="title" :has-next="hasNext" @next="next" />
         <iframe v-else-if="kind === 'EMBED' && source" :src="source" title="Встроенный видеоплеер" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
         <iframe v-else-if="trailerUrl && trailerStarted" :src="`${trailerUrl}?autoplay=1&rel=0`" title="Трейлер на YouTube" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
         <div v-else-if="trailerUrl" class="player-message">
@@ -105,7 +151,7 @@ onBeforeUnmount(() => { hls?.destroy(); save(true); });
                 {{ kind === 'TRAILER' ? 'Смотреть трейлер' : 'Перейти к просмотру' }}
             </a>
         </div>
-        <div v-if="error" class="player-error" role="alert"><strong>Ошибка воспроизведения</strong><span>{{ error }}</span></div>
+        <div v-if="error" class="player-error" role="alert"><strong>Ошибка воспроизведения</strong><span>{{ error }}</span><button v-if="canPlayDirect" class="button button-secondary focusable" @click="mountSource">Повторить</button></div>
     </section>
     <p v-if="trailerUrl && trailerStarted" class="player-note">Трейлер не запускается? <a class="focusable" :href="source" target="_blank" rel="noopener">Откройте его на YouTube</a>.</p>
 </template>

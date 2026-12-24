@@ -11,6 +11,7 @@ namespace App\Filament\Resources {
     use Filament\Forms\Components\TextInput;
     use Filament\Resources\Resource;
     use Filament\Schemas\Schema;
+    use Filament\Tables\Columns\IconColumn;
     use Filament\Tables\Columns\TextColumn;
     use Filament\Tables\Table;
     use Illuminate\Support\Facades\Hash;
@@ -51,6 +52,8 @@ namespace App\Filament\Resources {
             return $table->columns([
                 TextColumn::make('name')->label('Имя')->searchable(),
                 TextColumn::make('email')->label('Email')->searchable(),
+                IconColumn::make('email_verified_at')->label('Email подтверждён')->boolean()
+                    ->state(fn (User $record): bool => $record->hasVerifiedEmail()),
                 TextColumn::make('role')->label('Роль')->badge(),
                 TextColumn::make('country_code')->label('Страна'),
             ])->recordActions([EditAction::make()])

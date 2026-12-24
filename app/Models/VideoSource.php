@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Video\LocalVideos;
 use App\Domain\Video\SourceStatus;
 use App\Domain\Video\VideoMode;
 use Illuminate\Database\Eloquent\Model;
@@ -33,15 +34,20 @@ class VideoSource extends Model
     protected static function booted(): void
     {
         static::saving(function (VideoSource $source): void {
-            if (! filter_var($source->url, FILTER_VALIDATE_URL)
+            $mode = $source->mode instanceof VideoMode ? $source->mode : VideoMode::from($source->mode);
+            if ($mode === VideoMode::File) {
+                // A file may disappear later; that must not block editing the other fields.
+                if ((! $source->exists || $source->isDirty(['url', 'mode'])) && app(LocalVideos::class)->path((string) $source->url) === null) {
+                    throw ValidationException::withMessages(['url' => 'Такого видеофайла нет в папке.']);
+                }
+            } elseif (! filter_var($source->url, FILTER_VALIDATE_URL)
                 || ! in_array(parse_url($source->url, PHP_URL_SCHEME), ['https'], true)) {
                 throw ValidationException::withMessages(['url' => 'Источник должен использовать корректный HTTPS URL.']);
             }
 
-            $mode = $source->mode instanceof VideoMode ? $source->mode : VideoMode::from($source->mode);
             $actor = auth()->user();
-            if ($mode->requiresPermission() && $actor && $actor->role !== 'admin') {
-                throw ValidationException::withMessages(['mode' => 'DIRECT и EMBED может сохранять только администратор.']);
+            if ($mode->adminOnly() && $actor && $actor->role !== 'admin') {
+                throw ValidationException::withMessages(['mode' => 'FILE, DIRECT и EMBED может сохранять только администратор.']);
             }
 
             if ($mode->requiresPermission()
