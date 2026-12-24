@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Database\UnicodeSQLiteConnector;
 use App\Domain\Video\CompositeVideoProvider;
 use App\Domain\Video\ExternalLinkProvider;
 use App\Domain\Video\MockVideoProvider;
@@ -13,7 +14,6 @@ use App\Models\WatchProgress;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,13 +26,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Registered here, not in boot(): other providers may open the connection while booting.
-        Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $event): void {
-            if ($event->connection->getDriverName() === 'sqlite') {
-                $event->connection->getPdo()->sqliteCreateFunction('like', self::unicodeLike(...), 2);
-            }
-        });
-
+        $this->app->bind('db.connector.sqlite', UnicodeSQLiteConnector::class);
         $this->app->bind(VideoProviderInterface::class, fn () => new CompositeVideoProvider([
             $this->app->make(MockVideoProvider::class),
             $this->app->make(ExternalLinkProvider::class),
@@ -83,24 +77,5 @@ class AppServiceProvider extends ServiceProvider
                 ]);
             });
         }
-    }
-
-    /**
-     * SQLite's LIKE ignores case for ASCII only; match MySQL so Cyrillic search behaves the same.
-     */
-    private static function unicodeLike(?string $pattern, ?string $value): ?int
-    {
-        if ($pattern === null || $value === null) {
-            return null;
-        }
-
-        $regex = preg_replace_callback('/\\\\(.)|(.)/us', fn (array $match) => match (true) {
-            $match[1] !== '' => preg_quote($match[1], '/'),
-            $match[2] === '%' => '.*',
-            $match[2] === '_' => '.',
-            default => preg_quote($match[2], '/'),
-        }, $pattern);
-
-        return preg_match('/\A'.$regex.'\z/isu', $value) === 1 ? 1 : 0;
     }
 }
