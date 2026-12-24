@@ -4,7 +4,9 @@ import { useRoute } from 'vue-router';
 import { api, listFrom } from '../services/api';
 import { backdropOf, durationLabel, posterOf, ratingOf, titleName, yearOf } from '../utils/media';
 import { useSessionStore } from '../stores/session';
+import BackdropImage from '../components/BackdropImage.vue';
 import CustomSelect from '../components/CustomSelect.vue';
+import PosterImage from '../components/PosterImage.vue';
 import StatePanel from '../components/StatePanel.vue';
 import VideoPlayer from '../components/VideoPlayer.vue';
 import NotFoundView from './NotFoundView.vue';
@@ -33,9 +35,11 @@ const seasonOptions = computed(() => seasons.value.map((season) => ({
     label: season.name || `Сезон ${season.number || season.season_number}`,
 })));
 const isFavorite = computed(() => session.favoriteIds.has(Number(titleId.value)));
+const status = computed(() => String(selectedOption.value?.mode || selectedOption.value?.type || selectedOption.value?.status || '').toUpperCase());
+const versionLabel = computed(() => ({ TRAILER: 'Трейлер', UNAVAILABLE: '' }[status.value] ?? 'Полная версия'));
 const statusLabel = computed(() => {
-    const status = String(selectedOption.value?.mode || selectedOption.value?.type || selectedOption.value?.status || '').toUpperCase();
-    return { DIRECT: 'Доступно', HLS: 'Доступно', EMBED: 'Встроенный плеер', EXTERNAL: 'Внешний сервис', TRAILER: 'Только трейлер', UNAVAILABLE: 'Недоступно' }[status] || 'Проверяем';
+    if (status.value === 'TRAILER' && watchOptions.value.some((option) => option.mode !== 'TRAILER')) return 'Трейлер';
+    return { DIRECT: 'Доступно', HLS: 'Доступно', EMBED: 'Встроенный плеер', EXTERNAL: 'Внешний сервис', TRAILER: 'Только трейлер', UNAVAILABLE: 'Недоступно' }[status.value] || 'Проверяем';
 });
 
 const languages = computed(() => [
@@ -115,10 +119,11 @@ onMounted(load);
         <NotFoundView v-if="notFound" />
         <StatePanel v-else-if="loading || error" :loading="loading" :error="error" @retry="load" />
         <template v-else-if="title">
-            <section class="detail-hero" :style="backdropOf(title) ? { backgroundImage: `linear-gradient(90deg, #141111 3%, rgba(20,17,17,.82) 52%, rgba(20,17,17,.25)), linear-gradient(0deg, #141111, transparent 40%), url('${backdropOf(title)}')` } : {}">
+            <section class="detail-hero" :class="{ 'has-backdrop': backdropOf(title) }">
+                <BackdropImage :title="title" />
                 <div class="shell detail-layout">
                     <div class="detail-poster">
-                        <img v-if="posterOf(title)" :src="posterOf(title)" :alt="`Постер: ${titleName(title)}`" />
+                        <PosterImage v-if="posterOf(title)" :title="title" sizes="250px" />
                         <div v-else class="poster-placeholder"><span>K</span></div>
                     </div>
                     <div class="detail-copy">
@@ -153,7 +158,7 @@ onMounted(load);
                 </section>
                 <section id="player" class="watch-section">
                     <div class="section-heading">
-                        <div><h2>Смотреть</h2><p class="muted">{{ selectedEpisode?.name || selectedEpisode?.title || 'Полная версия' }}</p></div>
+                        <div><h2>Смотреть</h2><p class="muted">{{ selectedEpisode?.name || selectedEpisode?.title || versionLabel }}</p></div>
                         <span class="availability">{{ statusLabel }} · {{ session.country }}</span>
                     </div>
                     <div v-if="watchOptions.length > 1" class="option-tabs" role="tablist">

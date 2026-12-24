@@ -17,6 +17,9 @@ let hls;
 let lastSavedAt = 0;
 const kind = computed(() => String(props.option?.mode || props.option?.type || props.option?.status || props.option?.kind || '').toUpperCase());
 const source = computed(() => props.option?.url || props.option?.src || props.option?.source_url || '');
+// The YouTube player loads only after a click: until then YouTube learns nothing about the visitor.
+const trailerUrl = computed(() => (kind.value === 'TRAILER' && props.option?.embed_url) || '');
+const trailerStarted = ref(false);
 const canPlayDirect = computed(() => ['DIRECT', 'HLS'].includes(kind.value) && source.value);
 
 async function save(force = false) {
@@ -77,6 +80,7 @@ function onVideoError() {
     if (canPlayDirect.value) error.value = 'Видео временно недоступно.';
 }
 
+watch(() => [props.option, props.episodeId], () => { trailerStarted.value = false; });
 watch(() => [props.option, props.episodeId], mountSource, { immediate: true, deep: true });
 onBeforeUnmount(() => { hls?.destroy(); save(true); });
 </script>
@@ -86,6 +90,13 @@ onBeforeUnmount(() => { hls?.destroy(); save(true); });
         <video v-if="canPlayDirect" ref="video" controls playsinline preload="metadata" :poster="option?.poster_url || ''"
             @loadedmetadata="restore" @timeupdate="save(false)" @pause="save(true)" @ended="save(true)" @error="onVideoError" />
         <iframe v-else-if="kind === 'EMBED' && source" :src="source" title="Встроенный видеоплеер" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+        <iframe v-else-if="trailerUrl && trailerStarted" :src="`${trailerUrl}?autoplay=1&rel=0`" title="Трейлер на YouTube" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+        <div v-else-if="trailerUrl" class="player-message">
+            <span class="player-icon" aria-hidden="true">▶</span>
+            <h3>Доступен трейлер</h3>
+            <p>Его показывает YouTube: при запуске действуют правила этого сервиса.</p>
+            <button class="button button-primary focusable" @click="trailerStarted = true">Смотреть трейлер</button>
+        </div>
         <div v-else class="player-message">
             <span class="player-icon" aria-hidden="true">▶</span>
             <h3>{{ kind === 'UNAVAILABLE' || !option ? 'Просмотр пока недоступен' : 'Доступен внешний источник' }}</h3>
@@ -96,4 +107,5 @@ onBeforeUnmount(() => { hls?.destroy(); save(true); });
         </div>
         <div v-if="error" class="player-error" role="alert"><strong>Ошибка воспроизведения</strong><span>{{ error }}</span></div>
     </section>
+    <p v-if="trailerUrl && trailerStarted" class="player-note">Трейлер не запускается? <a class="focusable" :href="source" target="_blank" rel="noopener">Откройте его на YouTube</a>.</p>
 </template>

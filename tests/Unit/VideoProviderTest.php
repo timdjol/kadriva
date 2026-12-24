@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Domain\Video\DatabaseVideoProvider;
 use App\Domain\Video\VideoMode;
+use App\Domain\Video\VideoOption;
 use App\Domain\Video\VideoProviderInterface;
 use App\Models\Provider;
 use App\Models\Title;
@@ -70,5 +71,21 @@ class VideoProviderTest extends TestCase
 
         $this->assertSame(['first', 'series-trailer'], $urls($first->id));
         $this->assertSame(['episode-trailer', 'series-trailer'], $urls($second->id));
+    }
+
+    public function test_only_youtube_trailers_play_on_the_page(): void
+    {
+        $embed = fn (VideoMode $mode, string $url) => (new VideoOption($mode, $url))->jsonSerialize()['embed_url'];
+        $expected = 'https://www.youtube-nocookie.com/embed/YE7VzlLtp-4';
+
+        foreach (['www.youtube.com/watch?v=YE7VzlLtp-4', 'm.youtube.com/watch?t=5&v=YE7VzlLtp-4', 'youtu.be/YE7VzlLtp-4?si=x', 'youtube.com/embed/YE7VzlLtp-4'] as $url) {
+            $this->assertSame($expected, $embed(VideoMode::Trailer, 'https://'.$url));
+        }
+        foreach (['https://example.com/watch?v=YE7VzlLtp-4', 'https://youtube.com.example.com/watch?v=YE7VzlLtp-4', 'https://www.youtube.com/watch?v[]=YE7VzlLtp-4', 'https://www.youtube.com/@channel', 'https://youtu.be/"onload=x'] as $url) {
+            $this->assertNull($embed(VideoMode::Trailer, $url));
+        }
+        $this->assertNull($embed(VideoMode::External, 'https://www.youtube.com/watch?v=YE7VzlLtp-4'));
+
+        $this->assertStringContainsString("frame-src 'self' https://www.youtube-nocookie.com", $this->get('/up')->headers->get('Content-Security-Policy'));
     }
 }

@@ -66,6 +66,28 @@ class Title extends Model
     }
 
     /**
+     * Fields shown in lists.
+     */
+    public function summary(): array
+    {
+        return [
+            'id' => $this->id,
+            'type' => $this->type,
+            'slug' => $this->slug,
+            'name' => $this->name,
+            'original_name' => $this->original_name,
+            'release_year' => $this->release_year,
+            'rating' => (float) $this->rating,
+            'poster_url' => $this->poster_url,
+            'backdrop_url' => $this->backdrop_url,
+            'country_code' => $this->country_code,
+            'age_rating' => $this->age_rating,
+            'rating_source' => 'TMDB',
+            'genres' => $this->genres->map->only(['id', 'name', 'slug']),
+        ];
+    }
+
+    /**
      * Address of the title on the site.
      */
     public function path(): string

@@ -20,6 +20,7 @@
     @isset($image)<meta property="og:image" content="{{ $image }}">@endisset
     @isset($schema)<script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>@endisset
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://image.tmdb.org">
     <link rel="preload" href="/fonts/kadriva/kadriva-sans-400.woff2" as="font" type="font/woff2" crossorigin>
     {{-- The static content stays visible only where the SPA cannot start. --}}
     <script>if ('noModule' in HTMLScriptElement.prototype) document.documentElement.classList.add('js');</script>

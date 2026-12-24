@@ -13,6 +13,7 @@ class SecurityHeaders
         $response = $next($request);
         $frameHosts = collect(config('video.embed_hosts'))
             ->map(fn (string $host) => 'https://'.$host)
+            ->prepend(config('video.trailer_host'))
             ->implode(' ');
 
         $vite = $this->viteOrigins();

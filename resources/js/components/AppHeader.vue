@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, listFrom } from '../services/api';
+import PosterImage from './PosterImage.vue';
 import { posterOf, ratingOf, titleName, titlePath, yearOf } from '../utils/media';
 import { useSessionStore } from '../stores/session';
 import CustomSelect from './CustomSelect.vue';
@@ -167,7 +168,7 @@ onBeforeUnmount(() => {
                         @click.prevent="goTitle(item)"
                     >
                         <span class="search-suggest-poster">
-                            <img v-if="posterOf(item)" :src="posterOf(item)" :alt="`Постер: ${titleName(item)}`" />
+                            <PosterImage v-if="posterOf(item)" :title="item" sizes="40px" />
                             <span v-else aria-hidden="true">K</span>
                         </span>
                         <span class="search-suggest-copy">

@@ -26,11 +26,31 @@ final readonly class VideoOption implements JsonSerializable
         ], array_values($codes));
     }
 
+    /**
+     * YouTube's own player in its privacy-enhanced mode. Its host is always allowed in the CSP, unlike VIDEO_EMBED_HOSTS.
+     */
+    private function youTubeEmbed(): ?string
+    {
+        $host = preg_replace('/^(www|m)\./', '', strtolower((string) parse_url((string) $this->url, PHP_URL_HOST)));
+        $path = trim((string) parse_url((string) $this->url, PHP_URL_PATH), '/');
+        parse_str((string) parse_url((string) $this->url, PHP_URL_QUERY), $query);
+
+        $id = match (true) {
+            $host === 'youtu.be' => $path,
+            $host === 'youtube.com' && $path === 'watch' => $query['v'] ?? null,
+            $host === 'youtube.com' => preg_replace('~^(embed|shorts)/~', '', $path),
+            default => null,
+        };
+
+        return is_string($id) && preg_match('/^[\w-]{11}$/', $id) ? config('video.trailer_host').'/embed/'.$id : null;
+    }
+
     public function jsonSerialize(): array
     {
         return [
             'mode' => $this->mode->value,
             'url' => $this->url,
+            'embed_url' => $this->mode === VideoMode::Trailer ? $this->youTubeEmbed() : null,
             'provider' => $this->provider,
             'audio_languages' => self::languages($this->audioLanguages),
             'subtitle_languages' => self::languages($this->subtitleLanguages),

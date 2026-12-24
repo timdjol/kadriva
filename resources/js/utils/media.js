@@ -1,7 +1,9 @@
 const TMDB = 'https://image.tmdb.org/t/p/';
 
+// TMDB serves every picture in several widths: the size is a part of the address.
 export function imageUrl(path, size = 'w500') {
     if (!path) return '';
+    if (path.startsWith(TMDB)) return path.replace(/^(.*?\/t\/p\/)[^/]+\//, `$1${size}/`);
     if (/^https?:\/\//i.test(path)) return path;
     return `${TMDB}${size}${path.startsWith('/') ? path : `/${path}`}`;
 }
@@ -11,7 +13,7 @@ export function posterOf(title) {
 }
 
 export function backdropOf(title) {
-    return imageUrl(title?.backdrop_url || title?.backdrop_path || title?.backdrop, 'original');
+    return imageUrl(title?.backdrop_url || title?.backdrop_path || title?.backdrop, 'w1280');
 }
 
 export function yearOf(title) {

@@ -9,8 +9,12 @@ use App\Domain\Video\MockVideoProvider;
 use App\Domain\Video\TrailerFallbackProvider;
 use App\Domain\Video\VideoProviderInterface;
 use App\Models\AuditLog;
+use App\Models\Collection;
+use App\Models\Genre;
+use App\Models\Title;
 use App\Models\User;
 use App\Models\WatchProgress;
+use App\Services\HomePage;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -46,6 +50,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('tmdb', fn () => Limit::perMinute(60));
         RateLimiter::for('source-check', fn () => Limit::perMinute(60));
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));
+
+        foreach ([Title::class, Genre::class, Collection::class] as $model) {
+            $model::saved(HomePage::forget(...));
+            $model::deleted(HomePage::forget(...));
+        }
 
         foreach (['created', 'updated', 'deleted'] as $action) {
             Event::listen("eloquent.{$action}: *", function (string $event, array $models) use ($action): void {
