@@ -5,3 +5,4 @@ vendor
 storage/logs/*
 database/database.sqlite
 public/build
+bootstrap/cache/*.php

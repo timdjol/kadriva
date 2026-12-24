@@ -4,6 +4,7 @@ namespace App\Filament\Resources {
 
     use App\Filament\Resources\TitleResource\Pages\ManageTitles;
     use App\Models\Title;
+    use Filament\Actions\BulkAction;
     use Filament\Actions\BulkActionGroup;
     use Filament\Actions\DeleteBulkAction;
     use Filament\Actions\EditAction;
@@ -13,8 +14,11 @@ namespace App\Filament\Resources {
     use Filament\Forms\Components\Toggle;
     use Filament\Resources\Resource;
     use Filament\Schemas\Schema;
+    use Filament\Tables\Columns\IconColumn;
     use Filament\Tables\Columns\TextColumn;
+    use Filament\Tables\Filters\TernaryFilter;
     use Filament\Tables\Table;
+    use Illuminate\Database\Eloquent\Collection;
 
     class TitleResource extends Resource
     {
@@ -44,8 +48,15 @@ namespace App\Filament\Resources {
                 TextColumn::make('type'),
                 TextColumn::make('release_year')->sortable(),
                 TextColumn::make('rating')->sortable(),
-            ])->recordActions([EditAction::make()])
-                ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
+                IconColumn::make('is_published')->label('Опубликовано')->boolean(),
+            ])->filters([TernaryFilter::make('is_published')->label('Опубликовано')])
+                ->recordActions([EditAction::make()])
+                ->toolbarActions([BulkActionGroup::make([
+                    BulkAction::make('publish')->label('Опубликовать')
+                        ->action(fn (Collection $records) => $records->each->update(['is_published' => true]))
+                        ->deselectRecordsAfterCompletion(),
+                    DeleteBulkAction::make(),
+                ])]);
         }
 
         public static function getPages(): array

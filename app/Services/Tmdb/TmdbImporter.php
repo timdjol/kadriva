@@ -7,96 +7,121 @@ use App\Models\Genre;
 use App\Models\Provider;
 use App\Models\Title;
 use App\Models\VideoSource;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class TmdbImporter
 {
+    private const ANIMATION = 16;
+
     public function __construct(private readonly TmdbClient $client) {}
 
+    /**
+     * Existing titles keep their slug, publication state and any text an editor may have changed.
+     */
     public function import(int $tmdbId, string $type = 'movie', bool $publish = false): Title
     {
-        $tmdbType = $type === 'series' ? 'tv' : 'movie';
-        $payload = $this->client->title($tmdbId, $tmdbType);
-        $localType = $tmdbType === 'tv' ? 'series' : 'movie';
-        $name = $payload['title'] ?? $payload['name'] ?? 'Untitled';
-        $release = $payload['release_date'] ?? $payload['first_air_date'] ?? null;
+        $type = $type === 'movie' ? 'movie' : 'series';
+        $payload = $this->client->title($tmdbId, $type);
+        $seasons = $type === 'series' ? $this->fetchSeasons($tmdbId, $payload['seasons'] ?? []) : [];
 
-        $title = Title::updateOrCreate(
-            ['tmdb_id' => $tmdbId, 'type' => $localType],
-            [
-                'slug' => $this->uniqueSlug(Str::slug($name) ?: 'title-'.$tmdbId, $tmdbId, $localType),
-                'name' => $name,
+        return DB::transaction(function () use ($tmdbId, $type, $publish, $payload, $seasons): Title {
+            $title = Title::firstOrNew(['tmdb_id' => $tmdbId, 'type' => $type]);
+            $name = $payload['title'] ?? $payload['name'] ?? 'Untitled';
+            $release = $payload['release_date'] ?? $payload['first_air_date'] ?? null;
+
+            $title->fill([
+                'slug' => $title->slug ?: $this->uniqueSlug(Str::slug($name) ?: 'title-'.$tmdbId, $tmdbId, $type),
+                'name' => $title->name ?: $name,
                 'original_name' => $payload['original_title'] ?? $payload['original_name'] ?? $name,
-                'description' => $payload['overview'] ?? null,
+                'description' => $title->description ?: ($payload['overview'] ?? null),
+                'age_rating' => $title->age_rating ?: $this->ageRating($payload),
                 'release_date' => $release ?: null,
                 'release_year' => $release ? (int) substr($release, 0, 4) : null,
                 'rating' => $payload['vote_average'] ?? 0,
                 'popularity' => (int) round($payload['popularity'] ?? 0),
-                'runtime_minutes' => $payload['runtime'] ?? null,
+                'runtime_minutes' => ($payload['runtime'] ?? null) ?: ($payload['episode_run_time'][0] ?? null),
                 'poster_url' => $this->client->imageUrl($payload['poster_path'] ?? null),
                 'backdrop_url' => $this->client->imageUrl($payload['backdrop_path'] ?? null, 'w1280'),
-                'country_code' => strtoupper($payload['origin_country'][0] ?? $payload['production_countries'][0]['iso_3166_1'] ?? 'RU'),
-                'age_rating' => $this->ageRating($payload),
+                'country_code' => $payload['origin_country'][0] ?? $payload['production_countries'][0]['iso_3166_1'] ?? null,
                 'status' => $payload['status'] ?? null,
                 'source_updated_at' => now(),
                 'imported_at' => now(),
-                'is_published' => $publish,
-            ]
-        );
+                'is_published' => $publish || $title->is_published,
+            ])->save();
 
-        $this->syncGenres($title, $payload['genres'] ?? []);
-        $this->syncCredits($title, $this->client->credits($tmdbId, $tmdbType)['cast'] ?? []);
-        $this->syncTrailer($title, $this->client->videos($tmdbId, $tmdbType)['results'] ?? []);
+            $this->syncGenres($title, $payload);
+            $this->syncCredits($title, $payload['credits']['cast'] ?? []);
+            $this->syncTrailer($title, $payload['videos']['results'] ?? []);
+            $this->syncSeasons($title, $seasons);
 
-        if ($localType === 'series') {
-            $this->syncSeasons($title, $payload['seasons'] ?? []);
-        }
-
-        return $title->fresh(['genres', 'credits', 'seasons.episodes']);
+            return $title->fresh(['genres', 'credits', 'seasons.episodes']);
+        });
     }
 
     private function uniqueSlug(string $slug, int $tmdbId, string $type): string
     {
-        $exists = Title::query()->where('slug', $slug)->where(fn ($query) => $query
-            ->where('tmdb_id', '!=', $tmdbId)
-            ->orWhere('type', '!=', $type))->exists();
+        foreach ([$slug, "{$slug}-{$tmdbId}"] as $candidate) {
+            if (! Title::query()->where('slug', $candidate)->exists()) {
+                return $candidate;
+            }
+        }
 
-        return $exists ? $slug.'-'.$tmdbId : $slug;
+        return "{$slug}-{$type}-{$tmdbId}";
     }
 
     private function ageRating(array $payload): ?string
     {
-        foreach ($payload['release_dates']['results'] ?? [] as $country) {
-            foreach ($country['release_dates'] ?? [] as $item) {
-                if (filled($item['certification'] ?? null)) {
-                    return $item['certification'];
-                }
-            }
-        }
+        $ratings = collect($payload['release_dates']['results'] ?? [])
+            ->mapWithKeys(fn (array $country) => [
+                $country['iso_3166_1'] ?? '' => collect($country['release_dates'] ?? [])->pluck('certification')->first(fn ($value) => filled($value)),
+            ])
+            ->union(collect($payload['content_ratings']['results'] ?? [])->pluck('rating', 'iso_3166_1'));
 
-        foreach ($payload['content_ratings']['results'] ?? [] as $item) {
-            if (filled($item['rating'] ?? null)) {
-                return $item['rating'];
+        // Other countries use scales that mean nothing to the audience.
+        foreach (['RU', 'KZ', 'BY', 'US'] as $country) {
+            if (filled($ratings[$country] ?? null)) {
+                return $ratings[$country];
             }
         }
 
         return null;
     }
 
-    private function syncGenres(Title $title, array $genres): void
+    private function syncGenres(Title $title, array $payload): void
     {
-        $ids = [];
-        foreach ($genres as $genre) {
-            if (blank($genre['id'] ?? null) || blank($genre['name'] ?? null)) {
-                continue;
-            }
-            $model = Genre::updateOrCreate(
-                ['tmdb_id' => $genre['id']],
-                ['name' => $genre['name'], 'slug' => Str::slug($genre['name']) ?: 'genre-'.$genre['id']],
-            );
-            $ids[] = $model->id;
+        $ids = collect($payload['genres'] ?? [])
+            ->filter(fn (array $genre) => filled($genre['id'] ?? null) && filled($genre['name'] ?? null))
+            ->map(fn (array $genre) => $this->genre((int) $genre['id'], Str::ucfirst($genre['name']))->id);
+
+        // TMDB has no anime genre: it is Japanese animation.
+        if (($payload['original_language'] ?? null) === 'ja' && collect($payload['genres'] ?? [])->contains('id', self::ANIMATION)) {
+            $ids->push(Genre::firstOrCreate(['slug' => 'anime'], ['name' => 'Аниме'])->id);
         }
-        $title->genres()->sync($ids);
+
+        $title->genres()->sync($ids->unique()->all());
+    }
+
+    private function genre(int $tmdbId, string $name): Genre
+    {
+        if ($genre = Genre::firstWhere('tmdb_id', $tmdbId)) {
+            return $genre;
+        }
+
+        // Adopt a genre that was created by hand or by the seeder.
+        $slug = $tmdbId === self::ANIMATION ? 'multfilm' : (Str::slug($name) ?: 'genre-'.$tmdbId);
+        $genre = Genre::whereNull('tmdb_id')->where(fn ($query) => $query->where('name', $name)->orWhere('slug', $slug))->first();
+        if ($genre) {
+            $genre->update(['tmdb_id' => $tmdbId]);
+
+            return $genre;
+        }
+
+        return Genre::create([
+            'tmdb_id' => $tmdbId,
+            'name' => $name,
+            'slug' => Genre::where('slug', $slug)->exists() ? "{$slug}-{$tmdbId}" : $slug,
+        ]);
     }
 
     private function syncCredits(Title $title, array $cast): void
@@ -124,39 +149,46 @@ final class TmdbImporter
             return;
         }
 
-        $provider = Provider::updateOrCreate(
+        $provider = Provider::firstOrCreate(
             ['slug' => 'tmdb-trailer'],
             ['name' => 'TMDB Trailer', 'homepage_url' => 'https://www.themoviedb.org', 'integration_type' => 'trailer', 'is_active' => true],
         );
 
-        VideoSource::updateOrCreate(
+        $source = VideoSource::firstOrNew(
             ['title_id' => $title->id, 'episode_id' => null, 'provider_id' => $provider->id, 'mode' => VideoMode::Trailer],
-            [
-                'url' => 'https://www.youtube.com/watch?v='.$trailer['key'],
-                'countries' => null,
-                'priority' => 90,
-                'is_active' => true,
-                'last_checked_at' => now(),
-            ],
+            // Defaults for a new trailer only: an editor may have disabled or restricted an existing one.
+            ['priority' => 90, 'is_active' => true],
         );
+        $source->fill(['url' => 'https://www.youtube.com/watch?v='.$trailer['key'], 'last_checked_at' => now()])->save();
+    }
+
+    /**
+     * @return array<int, array> season payloads by number, without specials
+     */
+    private function fetchSeasons(int $tmdbId, array $seasons): array
+    {
+        $result = [];
+        foreach ($seasons as $season) {
+            $number = (int) ($season['season_number'] ?? 0);
+            if ($number > 0) {
+                $result[$number] = array_filter($this->client->season($tmdbId, $number), filled(...)) + $season;
+            }
+        }
+
+        return $result;
     }
 
     private function syncSeasons(Title $title, array $seasons): void
     {
-        foreach ($seasons as $season) {
-            $number = (int) ($season['season_number'] ?? 0);
-            if ($number < 1) {
-                continue;
-            }
-            $details = $this->client->season((int) $title->tmdb_id, $number);
+        foreach ($seasons as $number => $details) {
             $model = $title->seasons()->updateOrCreate(
                 ['number' => $number],
                 [
-                    'tmdb_id' => $details['id'] ?? $season['id'] ?? null,
-                    'name' => $details['name'] ?? $season['name'] ?? 'Сезон '.$number,
-                    'description' => $details['overview'] ?? $season['overview'] ?? null,
-                    'poster_url' => $this->client->imageUrl($details['poster_path'] ?? $season['poster_path'] ?? null),
-                    'air_date' => $details['air_date'] ?? $season['air_date'] ?? null,
+                    'tmdb_id' => $details['id'] ?? null,
+                    'name' => $details['name'] ?? 'Сезон '.$number,
+                    'description' => $details['overview'] ?? null,
+                    'poster_url' => $this->client->imageUrl($details['poster_path'] ?? null),
+                    'air_date' => $details['air_date'] ?? null,
                 ]
             );
             foreach ($details['episodes'] ?? [] as $episode) {
@@ -168,11 +200,11 @@ final class TmdbImporter
                     ['number' => $episodeNumber],
                     [
                         'tmdb_id' => $episode['id'] ?? null,
-                        'name' => $episode['name'] ?? 'Серия '.$episodeNumber,
+                        'name' => ($episode['name'] ?? null) ?: 'Серия '.$episodeNumber,
                         'description' => $episode['overview'] ?? null,
                         'runtime_minutes' => $episode['runtime'] ?? null,
                         'still_url' => $this->client->imageUrl($episode['still_path'] ?? null),
-                        'air_date' => $episode['air_date'] ?? null,
+                        'air_date' => ($episode['air_date'] ?? null) ?: null,
                     ]
                 );
             }

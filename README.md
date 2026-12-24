@@ -57,6 +57,8 @@ docker compose exec app php artisan migrate --seed
 Добавьте серверный ключ в `.env`:
 
 ```dotenv
+TMDB_TOKEN=
+# или ключ v3:
 TMDB_API_KEY=
 TMDB_BASE_URL=https://api.themoviedb.org/3
 ```
@@ -66,6 +68,18 @@ TMDB_BASE_URL=https://api.themoviedb.org/3
 ```bash
 php artisan tmdb:import movie 21028 --publish
 ```
+
+Массовая загрузка популярного идёт через очередь:
+
+```bash
+php artisan tmdb:sync --pages=2
+php artisan queue:work
+```
+
+- новые карточки создаются черновиками; публикация — в админке (Titles → «Опубликовать») либо `--publish` / `TMDB_AUTO_PUBLISH=true`;
+- повторный импорт не меняет slug, публикацию и уже заполненные название, описание и возрастной рейтинг;
+- статусы, ошибки и ручной запуск — в админке, раздел «Импорт TMDB» (только для администратора);
+- ежедневно в 04:00 UTC синхронизацию запускает scheduler: в production нужен cron `* * * * * php artisan schedule:run`, в Docker это сервис `scheduler`.
 
 Перед публичным запуском необходимо отдельно проверить правила атрибуции и коммерческого использования TMDB.
 
