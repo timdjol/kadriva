@@ -63,7 +63,26 @@ h1, h2, h3, p { margin-top: 0; }
 .search-suggest-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-suggest-copy small { color: var(--muted); }
 .search-suggest-rating { color: var(--accent); font-size: .82rem; font-weight: 800; }
-.country-select select, .filters select, .filters input, .episode-picker select { min-height: 44px; padding: 0 34px 0 13px; border: 1px solid var(--line); border-radius: 11px; color: var(--text); background: var(--surface-2); }
+.filters input, .custom-select-trigger { min-height: 44px; padding: 0 34px 0 13px; border: 1px solid var(--line); border-radius: 11px; color: var(--text); background: var(--surface-2); }
+.custom-select { position: relative; min-width: 0; }
+.custom-select-trigger { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-right: 12px; cursor: pointer; text-align: left; }
+.custom-select-trigger:hover, .custom-select.open .custom-select-trigger { border-color: rgba(255,255,255,.2); }
+.custom-select.open .custom-select-trigger { border-color: rgba(230,75,56,.65); }
+.custom-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.custom-select-caret { flex: 0 0 auto; width: 8px; height: 8px; margin-right: 2px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .18s; }
+.custom-select.open .custom-select-caret { transform: translateY(2px) rotate(225deg); }
+.custom-select-menu { position: absolute; z-index: 80; top: calc(100% + 6px); left: 0; min-width: 100%; width: max-content; max-width: min(280px, calc(100vw - 32px)); margin: 0; padding: 6px; list-style: none; overflow: auto; max-height: min(280px, 50vh); border: 1px solid var(--line); border-radius: 14px; background: #211b1a; box-shadow: 0 24px 70px rgba(0,0,0,.5); scrollbar-color: #58423b transparent; animation: select-in .16s ease; }
+.country-select .custom-select-menu, .notice-banner .custom-select-menu { left: auto; right: 0; }
+.custom-select-menu.up { top: auto; bottom: calc(100% + 6px); animation-name: select-in-up; }
+@keyframes select-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes select-in-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.custom-select-option { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 9px; cursor: pointer; color: var(--text); }
+.custom-select-option.is-active { background: rgba(230,75,56,.12); }
+.custom-select-option.is-selected { font-weight: 650; }
+.custom-select-check { width: 14px; flex: 0 0 auto; color: var(--accent); font-size: .85rem; font-weight: 800; }
+.custom-select-option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.country-select .custom-select, .notice-banner .custom-select { min-width: 168px; }
+.episode-picker .custom-select { width: 100%; }
 .profile-button { width: 42px; height: 42px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid rgba(230,75,56,.45); border-radius: 50%; background: rgba(230,75,56,.12); color: var(--accent); font-weight: 800; }
 .header-login { min-height: 42px !important; padding-inline: 16px !important; }
 
@@ -110,7 +129,7 @@ h1, h2, h3, p { margin-top: 0; }
 .page-heading > p { color: var(--muted); }
 .filters { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1.5fr auto; align-items: end; gap: 12px; padding: 18px; margin-bottom: 32px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .filters label, .episode-picker > label { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: .78rem; font-weight: 750; }
-.filters select, .filters input { width: 100%; }
+.filters .custom-select, .filters input { width: 100%; }
 .filter-reset { height: 44px; }
 .media-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 30px 18px; }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 48px; color: var(--muted); }

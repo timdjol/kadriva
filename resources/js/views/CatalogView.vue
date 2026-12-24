@@ -1,7 +1,8 @@
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, listFrom } from '../services/api';
+import CustomSelect from '../components/CustomSelect.vue';
 import MediaCard from '../components/MediaCard.vue';
 import StatePanel from '../components/StatePanel.vue';
 
@@ -20,6 +21,27 @@ const filters = reactive({
     sort: route.query.sort || 'popular',
     page: Number(route.query.page || 1),
 });
+
+const typeOptions = [
+    { value: '', label: 'Все' },
+    { value: 'movie', label: 'Фильмы' },
+    { value: 'series', label: 'Сериалы' },
+];
+const ratingOptions = [
+    { value: '', label: 'Любой' },
+    { value: '7', label: 'От 7' },
+    { value: '8', label: 'От 8' },
+    { value: '9', label: 'От 9' },
+];
+const sortOptions = [
+    { value: 'popular', label: 'По популярности' },
+    { value: 'rating', label: 'По рейтингу' },
+    { value: 'release_date', label: 'По дате выхода' },
+];
+const genreOptions = computed(() => [
+    { value: '', label: 'Все' },
+    ...genres.value.map((genre) => ({ value: genre.id, label: genre.name })),
+]);
 
 let timer;
 watch(() => [filters.type, filters.genre, filters.year, filters.rating, filters.sort], () => {
@@ -67,11 +89,11 @@ onMounted(async () => {
     <div class="shell page">
         <header class="page-heading"><div><span class="eyebrow">Библиотека</span><h1>Каталог</h1></div><p>Фильмы и сериалы на любой вечер</p></header>
         <section class="filters" aria-label="Фильтры каталога">
-            <label>Тип<select v-model="filters.type" class="focusable"><option value="">Все</option><option value="movie">Фильмы</option><option value="series">Сериалы</option></select></label>
-            <label>Жанр<select v-model="filters.genre" class="focusable"><option value="">Все</option><option v-for="genre in genres" :key="genre.id" :value="genre.id">{{ genre.name }}</option></select></label>
+            <label>Тип<CustomSelect v-model="filters.type" :options="typeOptions" /></label>
+            <label>Жанр<CustomSelect v-model="filters.genre" :options="genreOptions" /></label>
             <label>Год<input v-model="filters.year" class="focusable" type="number" min="1900" :max="new Date().getFullYear() + 1" placeholder="Любой" /></label>
-            <label>Рейтинг<select v-model="filters.rating" class="focusable"><option value="">Любой</option><option value="7">От 7</option><option value="8">От 8</option><option value="9">От 9</option></select></label>
-            <label>Сортировка<select v-model="filters.sort" class="focusable"><option value="popular">По популярности</option><option value="rating">По рейтингу</option><option value="release_date">По дате выхода</option></select></label>
+            <label>Рейтинг<CustomSelect v-model="filters.rating" :options="ratingOptions" /></label>
+            <label>Сортировка<CustomSelect v-model="filters.sort" :options="sortOptions" /></label>
             <button class="button button-ghost focusable filter-reset" @click="reset">Сбросить</button>
         </section>
         <StatePanel :loading="loading" :error="error" :empty="!loading && !error && !items.length" @retry="load" />

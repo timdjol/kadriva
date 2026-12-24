@@ -23,12 +23,17 @@ export default defineConfig({
     plugins: [
         vueSfc(),
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            input: ['resources/js/app.js'],
             refresh: true,
         }),
         tailwindcss(),
     ],
     server: {
+        host: '127.0.0.1',
+        port: 5173,
+        strictPort: true,
+        cors: true,
+        hmr: { host: '127.0.0.1' },
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },

@@ -3,7 +3,6 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="{{ $description ?? 'Kadriva — легальный каталог фильмов и сериалов с официальными вариантами просмотра.' }}">
     <meta name="theme-color" content="#141111">
     <link rel="canonical" href="{{ url()->current() }}">
@@ -16,7 +15,7 @@
     <title>{{ $pageTitle ?? 'Kadriva — фильмы и сериалы' }}</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="/fonts/kadriva/kadriva-sans-400.woff2" as="font" type="font/woff2" crossorigin>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/js/app.js'])
 </head>
 <body>
     <noscript>Для работы Kadriva необходимо включить JavaScript.</noscript>

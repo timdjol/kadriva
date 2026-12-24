@@ -39,6 +39,7 @@ class CatalogController extends Controller
 
         $featured = $base()->orderByDesc('popularity')->limit(12)->get();
         $newMovies = $base()->where('type', 'movie')->orderByDesc('release_date')->limit(12)->get();
+        $movies = $base()->where('type', 'movie')->orderByDesc('popularity')->limit(12)->get();
         $series = $base()->where('type', 'series')->orderByDesc('popularity')->limit(12)->get();
         $cartoons = $byGenre('multfilm');
         $anime = $byGenre('anime');
@@ -56,7 +57,7 @@ class CatalogController extends Controller
             ['title' => 'Продолжить просмотр', 'items' => $continue],
             ['title' => 'Популярное', 'items' => $map($featured)],
             ['title' => 'Новинки', 'items' => $map($newMovies)],
-            ['title' => 'Фильмы', 'items' => $map($newMovies)],
+            ['title' => 'Фильмы', 'items' => $map($movies)],
             ['title' => 'Сериалы', 'items' => $map($series)],
             ['title' => 'Мультфильмы', 'items' => $map($cartoons)],
             ['title' => 'Аниме', 'items' => $map($anime)],
@@ -135,7 +136,7 @@ class CatalogController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:20'],
         ]);
-        $escaped = addcslashes($validated['q'], '%_');
+        $escaped = addcslashes($validated['q'], '\\%_');
         $page = Title::published()->with('genres')
             ->where(fn ($query) => $query
                 ->where('name', 'like', "%{$escaped}%")

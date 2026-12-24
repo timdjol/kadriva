@@ -6,11 +6,7 @@ const http = axios.create({
     headers: { Accept: 'application/json' },
 });
 
-http.interceptors.request.use((config) => {
-    const token = document.querySelector('meta[name="csrf-token"]')?.content;
-    if (token) config.headers['X-CSRF-TOKEN'] = token;
-    return config;
-});
+// CSRF: axios sends the XSRF-TOKEN cookie, which Laravel refreshes when login or logout rotates the session token.
 
 function messageFrom(error) {
     const errors = error.response?.data?.errors;

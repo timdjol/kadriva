@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { api, listFrom } from '../services/api';
 import { posterOf, ratingOf, titleName, titlePath, yearOf } from '../utils/media';
 import { useSessionStore } from '../stores/session';
+import CustomSelect from './CustomSelect.vue';
 
 const session = useSessionStore();
 const route = useRoute();
@@ -18,6 +19,10 @@ const root = ref(null);
 let timer;
 let controller;
 
+const countryOptions = computed(() => session.countries.map((item) => ({
+    value: item.code || item.country_code,
+    label: item.name || item.title || item.code,
+})));
 const showPanel = computed(() => open.value && query.value.trim().length >= 2);
 const footerIndex = computed(() => items.value.length);
 
@@ -183,11 +188,7 @@ onBeforeUnmount(() => {
             </form>
             <label class="country-select">
                 <span class="sr-only">Страна</span>
-                <select class="focusable" :value="session.country" aria-label="Страна просмотра" @change="session.changeCountry($event.target.value)">
-                    <option v-for="item in session.countries" :key="item.code || item.country_code" :value="item.code || item.country_code">
-                        {{ item.name || item.title || item.code }}
-                    </option>
-                </select>
+                <CustomSelect :model-value="session.country" :options="countryOptions" aria-label="Страна просмотра" @update:model-value="session.changeCountry" />
             </label>
             <RouterLink v-if="session.authenticated" class="profile-button focusable" to="/account" aria-label="Мой профиль">
                 {{ session.user?.name?.slice(0, 1)?.toUpperCase() || 'Я' }}

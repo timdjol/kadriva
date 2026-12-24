@@ -1,13 +1,18 @@
 <script setup>
-import { onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from './components/AppHeader.vue';
 import AuthModal from './components/AuthModal.vue';
+import CustomSelect from './components/CustomSelect.vue';
 import { useSessionStore } from './stores/session';
 
 const session = useSessionStore();
 const route = useRoute();
 const router = useRouter();
+const countryOptions = computed(() => session.countries.map((item) => ({
+    value: item.code || item.country_code,
+    label: item.name || item.title || item.code,
+})));
 
 function spatialKeydown(event) {
     if (event.key === 'Escape') {
@@ -17,7 +22,7 @@ function spatialKeydown(event) {
     }
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     const active = document.activeElement;
-    if (!active || ['INPUT', 'SELECT', 'TEXTAREA', 'VIDEO'].includes(active.tagName)) return;
+    if (!active || ['INPUT', 'TEXTAREA', 'VIDEO'].includes(active.tagName)) return;
     const elements = [...document.querySelectorAll('.focusable:not([disabled])')].filter((node) => node.offsetParent !== null);
     const current = active.getBoundingClientRect();
     const direction = event.key.replace('Arrow', '').toLowerCase();
@@ -61,9 +66,7 @@ onUnmounted(() => window.removeEventListener('keydown', spatialKeydown));
         <p>Похоже, вы в стране <strong>{{ session.countryPrompt.code }}</strong>. Подтвердите, чтобы показать доступные источники.</p>
         <div class="button-row">
             <button class="button button-primary focusable" @click="session.confirmCountry(session.countryPrompt.code)">Это верно</button>
-            <select class="focusable" :value="session.country" aria-label="Выбрать другую страну" @change="session.confirmCountry($event.target.value)">
-                <option v-for="item in session.countries" :key="item.code" :value="item.code">{{ item.name }}</option>
-            </select>
+            <CustomSelect :model-value="session.country" :options="countryOptions" aria-label="Выбрать другую страну" @update:model-value="session.confirmCountry" />
         </div>
     </div>
     <div v-if="!session.cookieAccepted" class="notice-banner cookie-banner" role="dialog" aria-label="Уведомление о cookie">

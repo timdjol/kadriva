@@ -22,7 +22,7 @@ const canPlayDirect = computed(() => ['DIRECT', 'HLS'].includes(kind.value) && s
 async function save(force = false) {
     if (!session.authenticated || !video.value?.duration) return;
     const now = Math.floor(video.value.currentTime);
-    if (!force && now - lastSavedAt < 20) return;
+    if (!force && Math.abs(now - lastSavedAt) < 20) return;
     lastSavedAt = now;
     try {
         await api.saveProgress(props.titleId, {
@@ -37,8 +37,10 @@ async function save(force = false) {
 
 async function restore() {
     if (!session.authenticated || !video.value) return;
+    const episodeId = props.episodeId;
     try {
-        const response = await api.progress(props.titleId, props.episodeId);
+        const response = await api.progress(props.titleId, episodeId);
+        if (episodeId !== props.episodeId || !video.value) return;
         const progress = Array.isArray(response.data) ? response.data[0] : response.data;
         const position = Number(progress?.position_seconds || 0);
         if (position > 0 && position < Number(progress?.duration_seconds || Infinity) - 15) video.value.currentTime = position;
@@ -49,6 +51,7 @@ async function restore() {
 
 async function mountSource() {
     error.value = '';
+    lastSavedAt = 0;
     hls?.destroy();
     hls = null;
     await nextTick();

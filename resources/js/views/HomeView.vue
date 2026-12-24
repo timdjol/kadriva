@@ -52,7 +52,7 @@ onMounted(load);
                 <div class="shell hero-content">
                     <span class="eyebrow">Выбор редакции</span>
                     <h1>{{ titleName(hero) }}</h1>
-                    <div class="hero-meta"><span class="rating-inline">★ {{ ratingOf(hero) }}</span><span>{{ yearOf(hero) }}</span><span>{{ hero.type === 'series' ? 'Сериал' : 'Фильм' }}</span><span v-if="hero.age_rating">{{ hero.age_rating }}+</span></div>
+                    <div class="hero-meta"><span class="rating-inline">★ {{ ratingOf(hero) }}</span><span>{{ yearOf(hero) }}</span><span>{{ hero.type === 'series' ? 'Сериал' : 'Фильм' }}</span><span v-if="hero.age_rating">{{ hero.age_rating }}</span></div>
                     <p>{{ hero.overview || hero.description || 'Откройте новую историю — включайте и смотрите прямо сейчас.' }}</p>
                     <div class="button-row">
                         <RouterLink class="button button-primary focusable" :to="titlePath(hero)"><span aria-hidden="true">▶</span> Смотреть</RouterLink>

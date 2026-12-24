@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { api, listFrom } from '../services/api';
 import { backdropOf, durationLabel, posterOf, ratingOf, titleName, yearOf } from '../utils/media';
 import { useSessionStore } from '../stores/session';
+import CustomSelect from '../components/CustomSelect.vue';
 import StatePanel from '../components/StatePanel.vue';
 import VideoPlayer from '../components/VideoPlayer.vue';
 
@@ -25,42 +26,61 @@ const titleId = computed(() => {
 
 const genres = computed(() => (title.value?.genres || []).map((item) => typeof item === 'string' ? item : item.name).filter(Boolean));
 const episodes = computed(() => selectedSeason.value?.episodes || []);
+const seasonOptions = computed(() => seasons.value.map((season) => ({
+    value: season.id,
+    label: season.name || `Сезон ${season.number || season.season_number}`,
+})));
 const isFavorite = computed(() => session.favoriteIds.has(Number(titleId.value)));
 const statusLabel = computed(() => {
     const status = String(selectedOption.value?.mode || selectedOption.value?.type || selectedOption.value?.status || '').toUpperCase();
     return { DIRECT: 'Доступно', HLS: 'Доступно', EMBED: 'Встроенный плеер', EXTERNAL: 'Внешний сервис', TRAILER: 'Только трейлер', UNAVAILABLE: 'Недоступно' }[status] || 'Проверяем';
 });
 
+let watchRequest = 0;
+let loadRequest = 0;
+
 async function loadWatch() {
+    const request = ++watchRequest;
     try {
         const response = await api.watchOptions(titleId.value, { country: session.country, episode_id: selectedEpisode.value?.id || undefined });
+        if (request !== watchRequest) return;
         watchOptions.value = listFrom(response.data?.options || response.data);
         selectedOption.value = response.data?.current || watchOptions.value[0] || (response.data?.mode ? response.data : null);
     } catch (exception) {
+        if (request !== watchRequest) return;
         watchOptions.value = [];
         selectedOption.value = { type: 'UNAVAILABLE', message: exception.userMessage };
     }
 }
 
 async function load() {
+    const request = ++loadRequest;
     loading.value = true;
     error.value = '';
+    seasons.value = [];
+    selectedSeason.value = null;
+    selectedEpisode.value = null;
+    watchOptions.value = [];
+    selectedOption.value = null;
     try {
         const response = await api.title(titleId.value);
+        if (request !== loadRequest) return;
         title.value = response.data?.title || response.data;
         document.title = `${titleName(title.value)} — Kadriva`;
         if (title.value?.type === 'series') {
             const seasonsResponse = await api.seasons(titleId.value);
+            if (request !== loadRequest) return;
             seasons.value = listFrom(seasonsResponse.data?.seasons || seasonsResponse.data);
             selectedSeason.value = seasons.value[0] || null;
             selectedEpisode.value = selectedSeason.value?.episodes?.[0] || null;
         }
         if (session.authenticated) await session.loadFavorites();
+        if (request !== loadRequest) return;
         await loadWatch();
     } catch (exception) {
-        error.value = exception.userMessage;
+        if (request === loadRequest) error.value = exception.userMessage;
     } finally {
-        loading.value = false;
+        if (request === loadRequest) loading.value = false;
     }
 }
 
@@ -74,6 +94,8 @@ async function toggleFavorite() {
 }
 watch(selectedEpisode, loadWatch);
 watch(() => session.country, loadWatch);
+// The component is reused when navigating between titles; the id is empty when leaving the page.
+watch(titleId, (id) => { if (id) load(); });
 onMounted(load);
 </script>
 
@@ -108,9 +130,7 @@ onMounted(load);
                 <section v-if="seasons.length" class="episode-picker">
                     <div class="section-heading"><h2>Сезоны и серии</h2></div>
                     <label>Сезон
-                        <select class="focusable" :value="selectedSeason?.id" @change="chooseSeason($event.target.value)">
-                            <option v-for="season in seasons" :key="season.id" :value="season.id">{{ season.name || `Сезон ${season.number || season.season_number}` }}</option>
-                        </select>
+                        <CustomSelect :model-value="selectedSeason?.id" :options="seasonOptions" @update:model-value="chooseSeason" />
                     </label>
                     <div class="episode-list">
                         <button v-for="episode in episodes" :key="episode.id" class="episode focusable" :class="{ active: selectedEpisode?.id === episode.id }" @click="selectedEpisode = episode">

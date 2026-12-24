@@ -64,6 +64,29 @@ class CatalogApiTest extends TestCase
             ->assertJsonPath('data.source', 'ip');
     }
 
+    public function test_search_ignores_cyrillic_case_and_treats_wildcards_literally(): void
+    {
+        $title = Title::create(['type' => 'movie', 'slug' => 'moskva', 'name' => 'Москва слезам не верит', 'is_published' => true]);
+        $percent = Title::create(['type' => 'movie', 'slug' => 'percent', 'name' => '100% любовь', 'is_published' => true]);
+
+        $this->getJson('/api/v1/search?q='.urlencode('мОСКВА'))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $title->id);
+        $this->getJson('/api/v1/search?q='.urlencode('0% л'))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $percent->id);
+        $this->getJson('/api/v1/search?q='.urlencode('М%а'))->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_home_orders_new_and_popular_movies_differently(): void
+    {
+        Title::create(['type' => 'movie', 'slug' => 'old-hit', 'name' => 'Хит', 'popularity' => 90, 'release_date' => '1980-01-01', 'is_published' => true]);
+        Title::create(['type' => 'movie', 'slug' => 'fresh', 'name' => 'Свежий', 'popularity' => 10, 'release_date' => '2026-01-01', 'is_published' => true]);
+
+        $sections = collect($this->getJson('/api/v1/home')->assertOk()->json('data.sections'))->keyBy('title');
+
+        $this->assertSame('Свежий', $sections['Новинки']['items'][0]['name']);
+        $this->assertSame('Хит', $sections['Фильмы']['items'][0]['name']);
+    }
+
     public function test_validation_and_not_found_use_envelope(): void
     {
         $this->getJson('/api/v1/search?q=x')
