@@ -30,7 +30,7 @@ async function request(method, url, options = {}) {
 
 export const api = {
     home: () => request('get', '/home'),
-    titles: (params) => request('get', '/titles', { params }),
+    titles: (params, signal) => request('get', '/titles', { params, signal }),
     title: (id) => request('get', `/titles/${id}`),
     seasons: (id) => request('get', `/titles/${id}/seasons`),
     watchOptions: (id, params) => request('get', `/titles/${id}/watch-options`, { params }),
