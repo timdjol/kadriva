@@ -20,25 +20,33 @@ namespace App\Filament\Resources {
     {
         protected static ?string $model = Season::class;
 
+        protected static bool $hasTitleCaseModelLabel = false;
+
+        protected static ?string $modelLabel = 'сезон';
+
+        protected static ?string $pluralModelLabel = 'Сезоны';
+
+        protected static ?int $navigationSort = 4;
+
         public static function form(Schema $schema): Schema
         {
             return $schema->components([
-                Select::make('title_id')->relationship('title', 'name')->searchable()->preload()->required(),
-                TextInput::make('number')->numeric()->minValue(0)->required(),
-                TextInput::make('name'),
-                Textarea::make('description')->columnSpanFull(),
-                TextInput::make('poster_url')->url(),
-                DatePicker::make('air_date'),
+                Select::make('title_id')->label('Сериал')->relationship('title', 'name')->searchable()->preload()->required(),
+                TextInput::make('number')->label('Номер')->integer()->minValue(0)->required(),
+                TextInput::make('name')->label('Название'),
+                Textarea::make('description')->label('Описание')->columnSpanFull(),
+                TextInput::make('poster_url')->label('Постер')->url(),
+                DatePicker::make('air_date')->label('Дата выхода'),
             ]);
         }
 
         public static function table(Table $table): Table
         {
             return $table->columns([
-                TextColumn::make('title.name')->searchable(),
-                TextColumn::make('number')->sortable(),
-                TextColumn::make('name')->searchable(),
-                TextColumn::make('air_date')->date(),
+                TextColumn::make('title.name')->label('Сериал')->searchable(),
+                TextColumn::make('number')->label('Номер')->sortable(),
+                TextColumn::make('name')->label('Название')->searchable(),
+                TextColumn::make('air_date')->label('Дата выхода')->date(),
             ])->headerActions([CreateAction::make()])
                 ->recordActions([EditAction::make(), DeleteAction::make()]);
         }

@@ -30,7 +30,7 @@ class DatabaseSeeder extends Seeder
             User::updateOrCreate(['email' => $account['email']], $account + [
                 'password' => Hash::make('password'),
                 'country_code' => 'KG',
-            ]);
+            ])->markEmailAsVerified();
         }
 
         $genres = collect([
@@ -113,8 +113,8 @@ class DatabaseSeeder extends Seeder
             ['title_id' => $series->id, 'episode_id' => $episodeOne->id, 'provider_id' => $demo->id],
             [
                 'mode' => VideoMode::Direct,
-                'url' => 'https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-                'legal_basis' => 'Публичный тестовый MP4 из официального Google sample bucket.',
+                'url' => 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+                'legal_basis' => 'Sintel © Blender Foundation, durian.blender.org, CC BY 3.0; тестовый файл W3C.',
                 'countries' => ['KG', 'KZ', 'RU', 'UZ'],
                 'priority' => 10,
                 'is_active' => true,

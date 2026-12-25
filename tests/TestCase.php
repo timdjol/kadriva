@@ -11,5 +11,7 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         config(['app.key' => 'base64:'.base64_encode(str_repeat('c', 32))]);
+        // Backend tests must not depend on a built frontend.
+        $this->withoutVite();
     }
 }

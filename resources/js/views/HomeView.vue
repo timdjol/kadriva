@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { api, listFrom } from '../services/api';
 import { backdropOf, ratingOf, titleName, titlePath, yearOf } from '../utils/media';
+import BackdropImage from '../components/BackdropImage.vue';
 import MediaRow from '../components/MediaRow.vue';
 import StatePanel from '../components/StatePanel.vue';
 
@@ -48,11 +49,12 @@ onMounted(load);
     <div>
         <StatePanel v-if="loading || error" :loading="loading" :error="error" @retry="load" />
         <template v-else>
-            <section v-if="hero" class="hero" :style="backdropOf(hero) ? { backgroundImage: `linear-gradient(90deg, rgba(20,17,17,.98) 5%, rgba(20,17,17,.72) 53%, rgba(20,17,17,.18)), linear-gradient(0deg, #141111, transparent 35%), url('${backdropOf(hero)}')` } : {}">
+            <section v-if="hero" class="hero" :class="{ 'has-backdrop': backdropOf(hero) }">
+                <BackdropImage :title="hero" />
                 <div class="shell hero-content">
                     <span class="eyebrow">Выбор редакции</span>
                     <h1>{{ titleName(hero) }}</h1>
-                    <div class="hero-meta"><span class="rating-inline">★ {{ ratingOf(hero) }}</span><span>{{ yearOf(hero) }}</span><span>{{ hero.type === 'series' ? 'Сериал' : 'Фильм' }}</span><span v-if="hero.age_rating">{{ hero.age_rating }}+</span></div>
+                    <div class="hero-meta"><span class="rating-inline">★ {{ ratingOf(hero) }}</span><span>{{ yearOf(hero) }}</span><span>{{ hero.type === 'series' ? 'Сериал' : 'Фильм' }}</span><span v-if="hero.age_rating">{{ hero.age_rating }}</span></div>
                     <p>{{ hero.overview || hero.description || 'Откройте новую историю — включайте и смотрите прямо сейчас.' }}</p>
                     <div class="button-row">
                         <RouterLink class="button button-primary focusable" :to="titlePath(hero)"><span aria-hidden="true">▶</span> Смотреть</RouterLink>

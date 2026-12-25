@@ -39,6 +39,9 @@ return [
         'url' => env('TMDB_BASE_URL', env('TMDB_URL', 'https://api.themoviedb.org/3')),
         'token' => env('TMDB_TOKEN'),
         'key' => env('TMDB_API_KEY'),
+        'sync_pages' => (int) env('TMDB_SYNC_PAGES', 2),
+        'refresh_days' => (int) env('TMDB_REFRESH_DAYS', 7),
+        'auto_publish' => (bool) env('TMDB_AUTO_PUBLISH', false),
     ],
 
 ];

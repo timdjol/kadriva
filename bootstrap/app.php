@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\LocalNetwork;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(LocalNetwork::class);
         $middleware->statefulApi();
         $middleware->append(SecurityHeaders::class);
     })
@@ -54,7 +56,9 @@ return Application::configure(basePath: dirname(__DIR__))
         });
         $exceptions->render(function (NotFoundHttpException $exception, Request $request) {
             if (! $request->is('api/*')) {
-                return null;
+                return $request->is('admin', 'admin/*', 'livewire*') || $request->expectsJson()
+                    ? null
+                    : response()->view('welcome', ['pageTitle' => 'Страница не найдена — Kadriva', 'noindex' => true], 404);
             }
 
             return response()->json([

@@ -4,23 +4,17 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Video\VideoProviderInterface;
 use App\Http\Controllers\Controller;
-use App\Models\Collection;
 use App\Models\Episode;
 use App\Models\Genre;
 use App\Models\Title;
+use App\Services\HomePage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class CatalogController extends Controller
 {
-    public function home(Request $request): JsonResponse
+    public function home(Request $request, HomePage $home): JsonResponse
     {
-        $base = fn () => Title::published()->with('genres');
-        $map = fn ($items) => collect($items)->map($this->titleData(...))->values();
-        $byGenre = fn (string $slug) => $base()->whereHas('genres', fn ($query) => $query->where('slug', $slug))
-            ->orderByDesc('popularity')->limit(12)->get();
-
         $continue = collect();
         if ($request->user()) {
             $continue = $request->user()->watchProgress()
@@ -30,76 +24,28 @@ class CatalogController extends Controller
                 ->limit(12)
                 ->get()
                 ->filter(fn ($progress) => $progress->title)
-                ->map(fn ($progress) => $this->titleData($progress->title) + [
+                ->map(fn ($progress) => $progress->title->summary() + [
                     'progress_percent' => round($progress->position_seconds / max(1, $progress->duration_seconds) * 100),
                     'episode_id' => $progress->episode_id,
                     'episode' => $progress->episode,
-                ]);
+                ])
+                ->values();
         }
 
-        $featured = $base()->orderByDesc('popularity')->limit(12)->get();
-        $newMovies = $base()->where('type', 'movie')->orderByDesc('release_date')->limit(12)->get();
-        $series = $base()->where('type', 'series')->orderByDesc('popularity')->limit(12)->get();
-        $cartoons = $byGenre('multfilm');
-        $anime = $byGenre('anime');
-        $collections = Collection::query()->where('is_published', true)->orderBy('sort_order')
-            ->with(['titles' => fn ($query) => $query->published()->with('genres')])
-            ->get()
-            ->map(fn (Collection $collection) => [
-                'id' => $collection->id,
-                'name' => $collection->name,
-                'slug' => $collection->slug,
-                'titles' => $collection->titles->map($this->titleData(...)),
-            ]);
+        $data = $home->data();
+        if ($continue->isNotEmpty()) {
+            array_unshift($data['sections'], ['title' => 'Продолжить просмотр', 'items' => $continue]);
+        }
 
-        $sections = collect([
-            ['title' => 'Продолжить просмотр', 'items' => $continue],
-            ['title' => 'Популярное', 'items' => $map($featured)],
-            ['title' => 'Новинки', 'items' => $map($newMovies)],
-            ['title' => 'Фильмы', 'items' => $map($newMovies)],
-            ['title' => 'Сериалы', 'items' => $map($series)],
-            ['title' => 'Мультфильмы', 'items' => $map($cartoons)],
-            ['title' => 'Аниме', 'items' => $map($anime)],
-            ...$collections->map(fn (array $collection) => ['title' => $collection['name'], 'items' => $collection['titles']]),
-        ])->filter(fn (array $section) => collect($section['items'])->isNotEmpty())->values();
-
-        $hero = $featured->first();
-
-        return $this->success([
-            'hero' => $hero ? $this->titleData($hero) + ['description' => $hero->description] : null,
-            'featured' => $map($featured->take(6)),
-            'new_movies' => $map($newMovies),
-            'series' => $map($series),
-            'cartoons' => $map($cartoons),
-            'anime' => $map($anime),
-            'collections' => $collections,
-            'continue_watching' => $continue,
-            'sections' => $sections,
-        ]);
+        return $this->success($data + ['continue_watching' => $continue]);
     }
 
     public function index(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'page' => ['sometimes', 'integer', 'min:1'],
-            'type' => ['sometimes', Rule::in(['movie', 'series'])],
-            'genre' => ['sometimes', 'integer', 'exists:genres,id'],
-            'year' => ['sometimes', 'integer', 'min:1888', 'max:2100'],
-            'rating' => ['sometimes', 'numeric', 'between:0,10'],
-            'sort' => ['sometimes', Rule::in(['popular', 'rating', 'release_date'])],
-        ]);
-
-        $sort = ['popular' => 'popularity', 'rating' => 'rating', 'release_date' => 'release_date'];
-        $query = Title::published()->with('genres')
-            ->when($validated['type'] ?? null, fn ($q, $value) => $q->where('type', $value))
-            ->when($validated['genre'] ?? null, fn ($q, $value) => $q->whereHas('genres', fn ($genres) => $genres->whereKey($value)))
-            ->when($validated['year'] ?? null, fn ($q, $value) => $q->where('release_year', $value))
-            ->when(isset($validated['rating']), fn ($q) => $q->where('rating', '>=', $validated['rating']))
-            ->orderByDesc($sort[$validated['sort'] ?? 'popular']);
-        $page = $query->paginate(20);
+        $page = Title::published()->with('genres')->catalog($request->validate(Title::catalogRules()))->paginate(20);
 
         return $this->success(
-            collect($page->items())->map($this->titleData(...)),
+            collect($page->items())->map->summary(),
             ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()]
         );
     }
@@ -109,7 +55,7 @@ class CatalogController extends Controller
         abort_unless($title->is_published, 404);
         $title->load(['genres', 'credits']);
 
-        return $this->success($this->titleData($title) + [
+        return $this->success($title->summary() + [
             'description' => $title->description,
             'overview' => $title->description,
             'original_title' => $title->original_name,
@@ -135,17 +81,17 @@ class CatalogController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:20'],
         ]);
-        $escaped = addcslashes($validated['q'], '%_');
+        $escaped = addcslashes($validated['q'], '\\%_');
         $page = Title::published()->with('genres')
             ->where(fn ($query) => $query
                 ->where('name', 'like', "%{$escaped}%")
                 ->orWhere('original_name', 'like', "%{$escaped}%")
                 ->orWhereHas('credits', fn ($credits) => $credits->where('name', 'like', "%{$escaped}%")))
-            ->orderByDesc('popularity')
+            ->orderByDesc('popularity')->orderByDesc('id')
             ->paginate($validated['limit'] ?? 20);
 
         return $this->success(
-            collect($page->items())->map($this->titleData(...)),
+            collect($page->items())->map->summary(),
             ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()]
         );
     }
@@ -195,24 +141,5 @@ class CatalogController extends Controller
     public function genres(): JsonResponse
     {
         return $this->success(Genre::query()->orderBy('name')->get(['id', 'name', 'slug']));
-    }
-
-    private function titleData(Title $title): array
-    {
-        return [
-            'id' => $title->id,
-            'type' => $title->type,
-            'slug' => $title->slug,
-            'name' => $title->name,
-            'original_name' => $title->original_name,
-            'release_year' => $title->release_year,
-            'rating' => (float) $title->rating,
-            'poster_url' => $title->poster_url,
-            'backdrop_url' => $title->backdrop_url,
-            'country_code' => $title->country_code,
-            'age_rating' => $title->age_rating,
-            'rating_source' => 'TMDB',
-            'genres' => $title->genres->map->only(['id', 'name', 'slug']),
-        ];
     }
 }

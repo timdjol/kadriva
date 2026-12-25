@@ -11,6 +11,7 @@ namespace App\Filament\Resources {
     use Filament\Forms\Components\TextInput;
     use Filament\Resources\Resource;
     use Filament\Schemas\Schema;
+    use Filament\Tables\Columns\IconColumn;
     use Filament\Tables\Columns\TextColumn;
     use Filament\Tables\Table;
     use Illuminate\Support\Facades\Hash;
@@ -18,6 +19,14 @@ namespace App\Filament\Resources {
     class UserResource extends Resource
     {
         protected static ?string $model = User::class;
+
+        protected static bool $hasTitleCaseModelLabel = false;
+
+        protected static ?string $modelLabel = 'пользователь';
+
+        protected static ?string $pluralModelLabel = 'Пользователи';
+
+        protected static ?int $navigationSort = 9;
 
         public static function canViewAny(): bool
         {
@@ -27,24 +36,26 @@ namespace App\Filament\Resources {
         public static function form(Schema $schema): Schema
         {
             return $schema->components([
-                TextInput::make('name')->required(),
-                TextInput::make('email')->email()->required()->unique(ignoreRecord: true),
-                TextInput::make('password')->password()->revealable()
+                TextInput::make('name')->label('Имя')->required(),
+                TextInput::make('email')->label('Email')->email()->required()->unique(ignoreRecord: true),
+                TextInput::make('password')->label('Пароль')->password()->revealable()
                     ->required(fn (string $operation): bool => $operation === 'create')
                     ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
                     ->dehydrated(fn (?string $state): bool => filled($state)),
-                Select::make('role')->options(['admin' => 'Admin', 'editor' => 'Editor', 'user' => 'User'])->required(),
-                Select::make('country_code')->options(['KG' => 'KG', 'KZ' => 'KZ', 'RU' => 'RU', 'UZ' => 'UZ'])->required(),
+                Select::make('role')->label('Роль')->options(['admin' => 'Администратор', 'editor' => 'Редактор', 'user' => 'Пользователь'])->required(),
+                Select::make('country_code')->label('Страна')->options(config('cinema.countries'))->required(),
             ]);
         }
 
         public static function table(Table $table): Table
         {
             return $table->columns([
-                TextColumn::make('name')->searchable(),
-                TextColumn::make('email')->searchable(),
-                TextColumn::make('role')->badge(),
-                TextColumn::make('country_code'),
+                TextColumn::make('name')->label('Имя')->searchable(),
+                TextColumn::make('email')->label('Email')->searchable(),
+                IconColumn::make('email_verified_at')->label('Email подтверждён')->boolean()
+                    ->state(fn (User $record): bool => $record->hasVerifiedEmail()),
+                TextColumn::make('role')->label('Роль')->badge(),
+                TextColumn::make('country_code')->label('Страна'),
             ])->recordActions([EditAction::make()])
                 ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
         }

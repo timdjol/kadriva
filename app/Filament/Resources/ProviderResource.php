@@ -19,21 +19,35 @@ namespace App\Filament\Resources {
     {
         protected static ?string $model = Provider::class;
 
+        protected static bool $hasTitleCaseModelLabel = false;
+
+        protected static ?string $modelLabel = 'провайдер';
+
+        protected static ?string $pluralModelLabel = 'Провайдеры';
+
+        protected static ?int $navigationSort = 7;
+
+        public static function canViewAny(): bool
+        {
+            return auth()->user()?->role === 'admin';
+        }
+
         public static function form(Schema $schema): Schema
         {
             return $schema->components([
-                TextInput::make('name')->required(),
-                TextInput::make('slug')->required()->unique(ignoreRecord: true),
-                Toggle::make('is_active')->default(true),
+                TextInput::make('name')->label('Название')->required(),
+                TextInput::make('slug')->label('Адрес (slug)')->required()->unique(ignoreRecord: true),
+                TextInput::make('homepage_url')->label('Сайт')->url()->startsWith('https://')->maxLength(255),
+                Toggle::make('is_active')->label('Активен')->default(true),
             ]);
         }
 
         public static function table(Table $table): Table
         {
             return $table->columns([
-                TextColumn::make('name')->searchable(),
-                TextColumn::make('slug'),
-                IconColumn::make('is_active')->boolean(),
+                TextColumn::make('name')->label('Название')->searchable(),
+                TextColumn::make('slug')->label('Адрес (slug)'),
+                IconColumn::make('is_active')->label('Активен')->boolean(),
             ])->recordActions([EditAction::make()])
                 ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
         }

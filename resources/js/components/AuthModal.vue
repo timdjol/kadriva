@@ -12,6 +12,7 @@ const title = computed(() => ({
     login: 'С возвращением',
     register: 'Создать профиль',
     forgot: 'Сброс пароля',
+    registered: 'Проверьте почту',
 }[session.authMode] || 'Вход'));
 
 watch(() => session.authOpen, (open) => {
@@ -51,6 +52,11 @@ async function submit() {
                 <button class="modal-close focusable" aria-label="Закрыть" @click="session.authOpen = false">×</button>
                 <div class="eyebrow">Kadriva</div>
                 <h2>{{ title }}</h2>
+                <template v-if="session.authMode === 'registered'">
+                    <p class="muted">Профиль создан, вы уже вошли. Мы отправили письмо на {{ session.user?.email }}: откройте ссылку в нём, чтобы подтвердить адрес.</p>
+                    <button class="button button-primary focusable" @click="session.authOpen = false">Продолжить</button>
+                </template>
+                <template v-else>
                 <p class="muted">{{ session.authMode === 'login' ? 'Войдите, чтобы сохранять фильмы и продолжать просмотр.' : (session.authMode === 'forgot' ? 'Укажите почту — отправим ссылку для нового пароля.' : 'Избранное и история просмотра будут доступны на всех устройствах.') }}</p>
                 <form class="auth-form" @submit.prevent="submit">
                     <label v-if="session.authMode === 'register'">Имя
@@ -68,13 +74,16 @@ async function submit() {
                     <label v-if="session.authMode === 'register'">Повторите пароль
                         <input v-model="form.password_confirmation" class="focusable" required type="password" minlength="8" autocomplete="new-password" />
                     </label>
+                    <p v-if="session.authMode === 'register'" class="form-note">Регистрируясь, вы соглашаетесь с <RouterLink to="/privacy" class="focusable" @click="session.authOpen = false">политикой конфиденциальности</RouterLink>.</p>
                     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
                     <button class="button button-primary focusable" :disabled="busy">{{ busy ? 'Подождите…' : (session.authMode === 'login' ? 'Войти' : (session.authMode === 'forgot' ? 'Отправить ссылку' : 'Зарегистрироваться')) }}</button>
                 </form>
                 <button v-if="session.authMode === 'login'" class="auth-switch focusable" @click="session.authMode = 'forgot'">Забыли пароль?</button>
-                <button class="auth-switch focusable" @click="session.authMode = session.authMode === 'register' ? 'login' : 'register'">
+                <button v-if="session.isPrivate && session.authMode === 'forgot'" class="auth-switch focusable" @click="session.authMode = 'login'">Вернуться ко входу</button>
+                <button v-if="!session.isPrivate" class="auth-switch focusable" @click="session.authMode = session.authMode === 'register' ? 'login' : 'register'">
                     {{ session.authMode === 'register' ? 'Уже есть профиль? Войти' : 'Нет профиля? Зарегистрироваться' }}
                 </button>
+                </template>
             </section>
         </div>
     </Teleport>
