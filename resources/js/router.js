@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { takeCatalogTop } from './utils/catalogSnapshot';
 
 const router = createRouter({
     history: createWebHistory(),
-    scrollBehavior: () => ({ top: 0 }),
+    scrollBehavior: (to) => (to.name === 'catalog' ? { top: takeCatalogTop(), behavior: 'instant' } : { top: 0 }),
     routes: [
         { path: '/', name: 'home', component: () => import('./views/HomeView.vue') },
         { path: '/catalog', name: 'catalog', component: () => import('./views/CatalogView.vue') },
