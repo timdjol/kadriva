@@ -31,7 +31,7 @@ class PrivateSiteTest extends TestCase
         foreach (['home', 'titles', "titles/{$id}", "titles/{$id}/seasons", "titles/{$id}/watch-options", 'search?q=film', 'genres', 'countries', 'countries/detect'] as $path) {
             $this->getJson("/api/v1/{$path}")->assertUnauthorized()->assertJsonPath('errors.0.code', 'UNAUTHENTICATED');
         }
-        foreach (['/', '/catalog', $this->title->path(), "/titles/{$id}", '/movies/wrong-999', '/search', '/account'] as $path) {
+        foreach (['/', '/catalog', $this->title->path(), "/titles/{$id}", '/movies/wrong-999', '/search', '/favorites', '/account'] as $path) {
             $this->get($path)->assertOk()->assertSee('data-private', false)->assertSee('noindex')
                 ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
                 ->assertDontSee('Тайный')->assertDontSee('static-page shell', false);

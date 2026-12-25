@@ -76,7 +76,7 @@ class SeoTest extends TestCase
 
         $this->get('/robots.txt')->assertOk()->assertSee('Sitemap: '.url('/sitemap.xml'))->assertDontSee('/api');
         $this->get('/sitemap.xml')->assertOk()->assertSee(url($title->path()))->assertSee(url('/catalog'))->assertDontSee($draft->path());
-        foreach (['/search?q=x', '/account', '/reset-password/token'] as $path) {
+        foreach (['/search?q=x', '/favorites', '/account', '/reset-password/token'] as $path) {
             $this->get($path)->assertOk()->assertSee('noindex');
         }
         $this->get('/')->assertOk()->assertSee($title->path())->assertSee('not endorsed or certified by TMDB');

@@ -21,5 +21,6 @@ Route::middleware(PrivateSite::class)->group(function (): void {
 Route::get('/media/{source}', VideoFileController::class)->whereNumber('source');
 Route::get('/privacy', [SiteController::class, 'privacy']);
 Route::get('/search', [SiteController::class, 'hidden']);
+Route::get('/favorites', [SiteController::class, 'hidden']);
 Route::get('/account', [SiteController::class, 'hidden']);
 Route::get('/reset-password/{token}', [SiteController::class, 'hidden'])->name('password.reset');

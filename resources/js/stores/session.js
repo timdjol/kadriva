@@ -115,14 +115,12 @@ export const useSessionStore = defineStore('session', () => {
             requestAuth();
             return false;
         }
+        const remove = favoriteIds.value.has(Number(titleId));
+        await (remove ? api.removeFavorite(titleId) : api.addFavorite(titleId));
+        // Copied after the request: another heart may have changed the list meanwhile.
         const next = new Set(favoriteIds.value);
-        if (next.has(Number(titleId))) {
-            await api.removeFavorite(titleId);
-            next.delete(Number(titleId));
-        } else {
-            await api.addFavorite(titleId);
-            next.add(Number(titleId));
-        }
+        if (remove) next.delete(Number(titleId));
+        else next.add(Number(titleId));
         favoriteIds.value = next;
         return true;
     }

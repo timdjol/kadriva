@@ -84,6 +84,9 @@ h1, h2, h3, p { margin-top: 0; }
 .country-select .custom-select, .notice-banner .custom-select { min-width: 168px; }
 .episode-picker .custom-select { width: 100%; }
 .profile-button { width: 42px; height: 42px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid rgba(230,75,56,.45); border-radius: 50%; background: rgba(230,75,56,.12); color: var(--accent); font-weight: 800; }
+.favorites-link { min-height: 42px; display: flex; align-items: center; gap: 8px; flex: 0 0 auto; padding: 0 12px; border-radius: 10px; color: var(--muted); font-weight: 650; }
+.favorites-link > span:first-child { color: var(--accent); font-size: 1.25rem; line-height: 1; }
+.favorites-link:hover, .favorites-link.router-link-active { color: var(--text); background: rgba(255,255,255,.06); }
 .header-login { min-height: 42px !important; padding-inline: 16px !important; }
 
 .button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 22px; border: 1px solid transparent; border-radius: 7px; font-weight: 750; cursor: pointer; transition: transform .18s, background .18s, border-color .18s; }
@@ -116,15 +119,20 @@ h1, h2, h3, p { margin-top: 0; }
 .section-heading p { margin: 6px 0 0; }
 .media-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(175px, 1fr); grid-template-rows: 1fr; gap: 18px; overflow-x: auto; padding: 5px 3px 22px; scroll-snap-type: x proximity; scrollbar-color: #58423b transparent; }
 .media-row .media-card { width: min(230px, 20vw); min-width: 175px; }
-.media-card { display: block; min-width: 0; border-radius: 14px; scroll-snap-align: start; transition: transform .22s; }
-.media-card:hover, .media-card:focus-visible { transform: translateY(-7px); }
+.media-card { position: relative; min-width: 0; scroll-snap-align: start; transition: transform .22s; }
+.media-card-link { display: block; border-radius: 14px; }
+.media-card:hover, .media-card:has(:focus-visible) { transform: translateY(-7px); }
 .poster { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 15px 40px rgba(0,0,0,.24); }
 .poster img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s; }
 .media-card:hover .poster img { transform: scale(1.035); }
 .poster-placeholder { width: 100%; height: 100%; display: grid; place-items: center; background: radial-gradient(circle at 30% 20%, #493932, #211b1a 62%); color: #5c6270; font-size: 2rem; font-weight: 900; letter-spacing: -.1em; }
 .rating { position: absolute; left: 10px; top: 10px; padding: 5px 8px; border-radius: 8px; background: rgba(5,6,9,.82); color: var(--accent); font-size: .78rem; font-weight: 800; backdrop-filter: blur(8px); }
 .media-card h3 { margin: 13px 2px 4px; overflow: hidden; color: var(--text); font-size: .98rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.media-card > p { margin: 0 2px; color: var(--muted); font-size: .84rem; }
+.media-card p { margin: 0 2px; color: var(--muted); font-size: .84rem; }
+.card-favorite { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(5,6,9,.72); color: #fff; font-size: 1.45rem; line-height: 1; cursor: pointer; transition: background .18s, color .18s; }
+.card-favorite:hover { background: rgba(5,6,9,.92); }
+.card-favorite.active { color: var(--accent); }
+.card-favorite:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 .progress-track { position: absolute; inset: auto 0 0; height: 5px; background: rgba(255,255,255,.25); }
 .progress-track span { display: block; height: 100%; background: var(--accent); }
 
@@ -309,7 +317,7 @@ h1, h2, h3, p { margin-top: 0; }
     .header-search { height: 42px; }
     .header-search input { font-size: .88rem; }
     .search-suggest { width: 100%; }
-    .country-select { display: none; }
+    .country-select, .favorites-label { display: none; }
     .header-login { width: 42px; padding: 0 !important; overflow: hidden; font-size: 0; }
     .header-login::after { content: 'Я'; font-size: .9rem; }
     .hero { min-height: 630px; padding: 100px 0 54px; }

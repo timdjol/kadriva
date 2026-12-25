@@ -146,7 +146,7 @@ onBeforeUnmount(() => { mountRequest++; hls?.destroy(); save(true); });
         <div v-else class="player-message">
             <span class="player-icon" aria-hidden="true">▶</span>
             <h3>{{ kind === 'UNAVAILABLE' || !option ? 'Просмотр пока недоступен' : 'Доступен внешний источник' }}</h3>
-            <p>{{ option?.message || 'Мы уже работаем над добавлением легального источника для вашей страны.' }}</p>
+            <p>{{ option?.message || (source ? 'Просмотр откроется на сайте владельца в новой вкладке.' : 'Мы уже работаем над добавлением легального источника для вашей страны.') }}</p>
             <a v-if="source" class="button button-primary focusable" :href="source" target="_blank" rel="noopener">
                 {{ kind === 'TRAILER' ? 'Смотреть трейлер' : 'Перейти к просмотру' }}
             </a>

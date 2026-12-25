@@ -191,6 +191,9 @@ onBeforeUnmount(() => {
                 <span class="sr-only">Страна</span>
                 <CustomSelect :model-value="session.country" :options="countryOptions" aria-label="Страна просмотра" @update:model-value="session.changeCountry" />
             </label>
+            <RouterLink class="favorites-link focusable" to="/favorites" aria-label="Избранное">
+                <span aria-hidden="true">♥</span><span class="favorites-label">Избранное</span>
+            </RouterLink>
             <RouterLink v-if="session.authenticated" class="profile-button focusable" to="/account" aria-label="Мой профиль">
                 {{ session.user?.name?.slice(0, 1)?.toUpperCase() || 'Я' }}
             </RouterLink>
