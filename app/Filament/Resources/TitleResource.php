@@ -27,7 +27,7 @@ namespace App\Filament\Resources {
 
     class TitleResource extends Resource
     {
-        // The Content-Security-Policy of the site only allows images from this host.
+        // The Content-Security-Policy only allows images from this host and from the site itself.
         private const IMAGES = 'https://image.tmdb.org/';
 
         protected static ?string $model = Title::class;
@@ -39,6 +39,12 @@ namespace App\Filament\Resources {
         protected static ?string $pluralModelLabel = 'Карточки';
 
         protected static ?int $navigationSort = 1;
+
+        /** @return array<int, string> */
+        private static function imageHosts(): array
+        {
+            return [self::IMAGES, rtrim((string) config('app.url'), '/').'/'];
+        }
 
         public static function form(Schema $schema): Schema
         {
@@ -56,9 +62,9 @@ namespace App\Filament\Resources {
                 TextInput::make('release_year')->label('Год')->integer()->minValue(1888)->maxValue(2100),
                 TextInput::make('country_code')->label('Страна производства')->length(2)->regex('/^[A-Z]{2}$/')->placeholder('KG'),
                 TextInput::make('age_rating')->label('Возрастной рейтинг')->maxLength(20)->placeholder('12+'),
-                TextInput::make('poster_url')->label('Постер')->url()->startsWith(self::IMAGES)->maxLength(255)
-                    ->helperText('Только изображения TMDB: '.self::IMAGES),
-                TextInput::make('backdrop_url')->label('Фон')->url()->startsWith(self::IMAGES)->maxLength(255),
+                TextInput::make('poster_url')->label('Постер')->url()->startsWith(self::imageHosts())->maxLength(255)
+                    ->helperText('Изображения TMDB или этого сайта: '.implode(', ', self::imageHosts())),
+                TextInput::make('backdrop_url')->label('Фон')->url()->startsWith(self::imageHosts())->maxLength(255),
                 TextInput::make('rating')->label('Рейтинг')->numeric()->minValue(0)->maxValue(10)->default(0)->required(),
                 TextInput::make('popularity')->label('Популярность')->integer()->minValue(0)->default(0)->required(),
                 TextInput::make('tmdb_id')->label('TMDB ID')->integer()->minValue(1)

@@ -131,6 +131,12 @@ class AdminPanelTest extends TestCase
                 'poster_url' => 'https://image.tmdb.org/t/p/w500/a.jpg', 'original_name' => 'New', 'runtime_minutes' => 90,
             ])->assertHasNoFormErrors();
         $this->assertDatabaseHas('titles', ['slug' => 'novyj', 'original_name' => 'New', 'runtime_minutes' => 90]);
+
+        // Covers stored on the site itself are allowed by the policy too.
+        Livewire::test(ManageTitles::class)
+            ->callAction(CreateAction::class, ['name' => 'Свой', 'slug' => 'svoj', 'poster_url' => config('app.url').'/covers/a.jpg'] + $data)
+            ->assertHasNoFormErrors();
+        $this->assertDatabaseHas('titles', ['name' => 'Свой', 'poster_url' => config('app.url').'/covers/a.jpg']);
     }
 
     public function test_audit_log_shows_only_changed_fields(): void
